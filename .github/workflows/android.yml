@@ -69,6 +69,31 @@ jobs:
           if download_gate_count != 1:
               raise SystemExit("Could not locate the offline-account Minecraft JAR download restriction")
           launcher_file.write_text(launcher)
+
+          # Executing a local JAR is a launcher utility and must not require
+          # a Microsoft-owned Minecraft account. Keep it available to Local Account.
+          menu_file = root / "fragments/MainMenuFragment.java"
+          menu = menu_file.read_text()
+          old_menu_import = "import static net.kdt.pojavlaunch.Tools.hasOnlineProfile;\\n"
+          if old_menu_import not in menu:
+              raise SystemExit("Unexpected upstream MainMenuFragment.java account import")
+          menu = menu.replace(old_menu_import, "")
+          old_jar_gate = """        if (hasOnlineProfile()) {
+                      mInstallJarButton.setOnClickListener(v -> runInstallerWithConfirmation(false));
+                      mInstallJarButton.setOnLongClickListener(v -> {
+                          runInstallerWithConfirmation(true);
+                          return true;
+                      });
+                  } else mInstallJarButton.setOnClickListener(v -> hasNoOnlineProfileDialog(requireActivity()));"""
+          new_jar_actions = """        mInstallJarButton.setOnClickListener(v -> runInstallerWithConfirmation(false));
+                  mInstallJarButton.setOnLongClickListener(v -> {
+                      runInstallerWithConfirmation(true);
+                      return true;
+                  });"""
+          if old_jar_gate not in menu:
+              raise SystemExit("Could not locate Execute a JAR Microsoft-account restriction")
+          menu = menu.replace(old_jar_gate, new_jar_actions, 1)
+          menu_file.write_text(menu)
           PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
