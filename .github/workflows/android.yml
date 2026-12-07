@@ -110,7 +110,7 @@ jobs:
           newjre_file = root / "NewJREUtil.java"
           newjre = newjre_file.read_text()
           newjre, legacy_count = re.subn(
-              r'(?m)^\\s*if \\(versionInfo\\.javaVersion == null \\|\\| versionInfo\\.javaVersion\\.component\\.equalsIgnoreCase\\("jre-legacy"\\)\\)\\s*return true;',
+              r'(?m)^\s*if \(versionInfo\.javaVersion == null \|\| versionInfo\.javaVersion\.component\.equalsIgnoreCase\("jre-legacy"\)\)\s*return true;',
               """        if (versionInfo.javaVersion == null || versionInfo.javaVersion.component.equalsIgnoreCase("jre-legacy")) {
                     String java8 = MultiRTUtils.getExactJreName(8);
                     if (java8 == null) {
