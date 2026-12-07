@@ -103,20 +103,6 @@ jobs:
               "Please ensure you have an internet connection"
           )
           downloader_file.write_text(downloader)
-
-          # Unpack/select a compatible packaged or downloadable Java runtime before launch.
-          tools_file = root / "Tools.java"
-          tools = tools_file.read_text()
-          old_launch_runtime = """        Runtime runtime = MultiRTUtils.forceReread(Tools.pickRuntime(minecraftProfile, versionJavaRequirement));
-        JMinecraftVersionList.Version versionInfo = Tools.getVersionInfo(versionId);"""
-          new_launch_runtime = """        JMinecraftVersionList.Version versionInfo = Tools.getVersionInfo(versionId);
-        if (!NewJREUtil.installNewJreIfNeeded(activity, versionInfo)) {
-            throw new RuntimeException("Unable to install or select a compatible Java runtime for Minecraft " + versionId);
-        }
-        Runtime runtime = MultiRTUtils.forceReread(Tools.pickRuntime(minecraftProfile, versionJavaRequirement));"""
-          if old_launch_runtime not in tools:
-              raise SystemExit("Could not find Minecraft launch runtime selection block")
-          tools_file.write_text(tools.replace(old_launch_runtime, new_launch_runtime, 1))
           PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
