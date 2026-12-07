@@ -70,14 +70,10 @@ jobs:
               raise SystemExit("Could not locate the offline-account Minecraft JAR download restriction")
           launcher_file.write_text(launcher)
 
-          # Executing a local JAR is a launcher utility and must not require
-          # a Microsoft-owned Minecraft account. Keep it available to Local Account.
+          # Local accounts may use the JAR installer; it does not authenticate with Microsoft.
           menu_file = root / "fragments/MainMenuFragment.java"
           menu = menu_file.read_text()
-          old_menu_import = "import static net.kdt.pojavlaunch.Tools.hasOnlineProfile;\\n"
-          if old_menu_import not in menu:
-              raise SystemExit("Unexpected upstream MainMenuFragment.java account import")
-          menu = menu.replace(old_menu_import, "")
+          menu = menu.replace("import static net.kdt.pojavlaunch.Tools.hasOnlineProfile;\\n", "")
           old_jar_gate = """        if (hasOnlineProfile()) {
                       mInstallJarButton.setOnClickListener(v -> runInstallerWithConfirmation(false));
                       mInstallJarButton.setOnLongClickListener(v -> {
@@ -85,15 +81,28 @@ jobs:
                           return true;
                       });
                   } else mInstallJarButton.setOnClickListener(v -> hasNoOnlineProfileDialog(requireActivity()));"""
-          new_jar_actions = """        mInstallJarButton.setOnClickListener(v -> runInstallerWithConfirmation(false));
+          new_jar_gate = """        mInstallJarButton.setOnClickListener(v -> runInstallerWithConfirmation(false));
                   mInstallJarButton.setOnLongClickListener(v -> {
                       runInstallerWithConfirmation(true);
                       return true;
                   });"""
           if old_jar_gate not in menu:
-              raise SystemExit("Could not locate Execute a JAR Microsoft-account restriction")
-          menu = menu.replace(old_jar_gate, new_jar_actions, 1)
-          menu_file.write_text(menu)
+              raise SystemExit("Could not remove Execute a JAR Microsoft-account gate")
+          menu_file.write_text(menu.replace(old_jar_gate, new_jar_gate, 1))
+
+          # Local profiles must still use Mojang's public metadata/client-JAR,
+          # library and asset downloads whenever internet is available.
+          downloader_file = root / "tasks/MinecraftDownloader.java"
+          downloader = downloader_file.read_text()
+          old_local_download_gate = "if(isLocalProfile || !isOnline) {"
+          if downloader.count(old_local_download_gate) != 1:
+              raise SystemExit("Could not locate Local Account download bypass in MinecraftDownloader")
+          downloader = downloader.replace(old_local_download_gate, "if(!isOnline) {", 1)
+          downloader = downloader.replace(
+              "Please try again on your Microsoft Account",
+              "Please ensure you have an internet connection"
+          )
+          downloader_file.write_text(downloader)
           PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
