@@ -1,4 +1,4 @@
-name: Build Plt-JAVA APK
+name: Build Plt-JAVA (full Android Java runtime)
 on:
   push:
     branches: [ main ]
@@ -11,22 +11,54 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout Plt-JAVA configuration
         uses: actions/checkout@v4
-      - name: Set up JDK 17
+      - name: Checkout Amethyst Android runtime
+        uses: actions/checkout@v4
+        with:
+          repository: AngelAuraMC/Amethyst-Android
+          ref: v3_openjdk
+          path: runtime-source
+          submodules: recursive
+          fetch-depth: 1
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
-      - name: Upload APK
+          java-version: '21'
+      - name: Configure Plt-JAVA branding and application identity
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("runtime-source/app_pojavlauncher/build.gradle")
+          s = p.read_text()
+          replacements = {
+              'applicationId "org.angelauramc.amethyst"': 'applicationId "com.pltjava.launcher"',
+              'org.angelauramc.amethyst.scoped.gamefolder.debug': 'com.pltjava.launcher.scoped.gamefolder.debug',
+              'org.angelauramc.amethyst.scoped.controlfolder.debug': 'com.pltjava.launcher.scoped.controlfolder.debug',
+              'org.angelauramc.amethyst.scoped.gamefolder': 'com.pltjava.launcher.scoped.gamefolder',
+              'org.angelauramc.amethyst.scoped.controlfolder': 'com.pltjava.launcher.scoped.controlfolder',
+              'org.angelauramc.amethyst.debug': 'com.pltjava.launcher.debug',
+              'org.angelauramc.amethyst': 'com.pltjava.launcher',
+              'Amethyst (Debug)': 'Plt-JAVA',
+              '"Amethyst"': '"Plt-JAVA"',
+              "'Amethyst'": "'Plt-JAVA'",
+          }
+          for old, new in replacements.items():
+              s = s.replace(old, new)
+          p.write_text(s)
+          PY
+      - name: Build full launcher with bundled Android Java/LWJGL runtime
+        working-directory: runtime-source
+        run: ./gradlew --no-daemon :app_pojavlauncher:assembleDebug
+      - name: Stage Plt-JAVA APK
+        run: |
+          mkdir -p dist
+          cp runtime-source/app_pojavlauncher/build/outputs/apk/debug/*.apk dist/Plt-JAVA.apk
+      - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: Plt-JAVA-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: Plt-JAVA-Android-APK
+          path: dist/Plt-JAVA.apk
           if-no-files-found: error
