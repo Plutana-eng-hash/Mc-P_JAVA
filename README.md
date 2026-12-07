@@ -1,21 +1,26 @@
 # Plt-JAVA
 
-An Android companion launcher for Minecraft: Java Edition. Plt-JAVA manages official Minecraft client downloads and profiles, then hands off game execution to a compatible Android Java/LWJGL runtime such as a current PojavLauncher/Amethyst build.
-
-> **Runtime requirement:** Android cannot execute desktop Minecraft JARs by itself. A compatible Android JVM, LWJGL/OpenGL translation layer, audio libraries, and runtime-specific launch integration are required. This initial app manages version metadata and client artifacts; it does not bundle or impersonate those runtime components.
-
-## Features
-- Official Mojang version manifest and client JAR downloads with SHA-1 verification.
-- Release, snapshot, and historical versions exposed only when present in the manifest.
-- Local offline display-name profiles (not Microsoft authentication).
-- Download progress, installed-version list, storage and memory preferences.
-- Touch-control layout reference/settings for use with the runtime.
-- GitHub Actions debug APK build and artifact upload.
+Plt-JAVA is a branded Android distribution of the Amethyst Minecraft: Java Edition launcher/runtime. It uses the upstream Android implementation for actual game execution: Java runtimes, LWJGL, graphics translation, audio, touch controls, version installation, and game launching.
 
 ## Build
-Open in Android Studio or run `./gradlew assembleDebug`. GitHub Actions builds on pushes and pull requests.
+
+GitHub Actions checks out this repository and the upstream Amethyst Android source (branch `v3_openjdk`), applies Plt-JAVA application branding, builds the complete Android application, and uploads `Plt-JAVA.apk`.
+
+1. Open **Actions → Build Plt-JAVA (full Android Java runtime)**.
+2. Select a successful run.
+3. Download the `Plt-JAVA-Android-APK` artifact and install `Plt-JAVA.apk`.
 
 ## Runtime
-Install a compatible Android Minecraft Java runtime separately. Use its own supported import/instance workflow to launch downloaded client versions. Plt-JAVA currently does not claim automatic runtime handoff because third-party launch intent APIs are not stable or standardized.
 
-Minecraft is © Mojang/Microsoft. This project is unofficial and is not affiliated with Mojang or Microsoft. Client downloads are retrieved from Mojang's version metadata endpoints. The community-maintained gist is used as a supplementary version reference only.
+The actual Minecraft Java execution engine is provided by upstream Amethyst Android, not by trying to execute a desktop JAR directly on Android. It supplies compatible JVMs, LWJGL/native graphics and audio components, Minecraft version management, touchscreen controls, and the game launch pipeline. Supported versions and device compatibility depend on upstream runtime support.
+
+The small native prototype under `app/` documents the earlier version-browser experiment; the distributable APK is built from the full runtime source in CI.
+
+## Upstream and licensing
+
+- Runtime source: https://github.com/AngelAuraMC/Amethyst-Android
+- Runtime build instructions: https://github.com/AngelAuraMC/Amethyst-Android/blob/v3_openjdk/README.md
+- Amethyst is licensed under GNU LGPLv3. Retain applicable license notices and provide corresponding source for modified LGPL-covered components. The upstream source is checked out during CI; this repository does not claim ownership of it.
+- Minecraft is © Mojang/Microsoft. Plt-JAVA is unofficial and is not affiliated with Mojang or Microsoft.
+
+A Microsoft account is required for normal authenticated online play. Offline profiles, where supported, do not grant access to authenticated multiplayer servers.
