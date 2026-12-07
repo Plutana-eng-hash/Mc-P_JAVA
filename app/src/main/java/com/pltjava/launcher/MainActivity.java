@@ -1,0 +1,217 @@
+package com.pltjava.launcher;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.*;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import org.json.*;
+import java.io.*;
+import java.net.*;
+import java.security.MessageDigest;
+import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class MainActivity extends Activity {
+    private static final String MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+    private static final String GIST = "https://gist.githubusercontent.com/cliffano/77a982a7503669c3e1acb0a0cf6127e9/raw/5366d684179f1b7def5bc0cc0b322497d4aad976/minecraft-server-jar-downloads.md";
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final ArrayList<JSONObject> versions = new ArrayList<>();
+    private Spinner versionSpinner;
+    private EditText username;
+    private TextView status, installed, log;
+    private ProgressBar progress;
+    private int memoryMb = 2048;
+    private String filter = "release";
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(Color.rgb(12,16,25));
+        getWindow().setNavigationBarColor(Color.rgb(12,16,25));
+        buildUi();
+        loadSaved();
+        fetchVersions();
+    }
+
+    private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + .5f); }
+    private TextView text(String value, int size, int color) {
+        TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color); return t;
+    }
+    private LinearLayout column() {
+        LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(dp(18),dp(12),dp(18),dp(12)); return l;
+    }
+    private void buildUi() {
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout root = column(); root.setBackgroundColor(Color.rgb(12,16,25));
+        scroll.setBackgroundColor(Color.rgb(12,16,25)); scroll.addView(root); setContentView(scroll);
+
+        TextView brand = text("Plt-JAVA", 30, Color.WHITE); brand.setTypeface(null, Typeface.BOLD);
+        root.addView(brand);
+        TextView sub = text("MINECRAFT JAVA • ANDROID LAUNCHER", 11, Color.rgb(112,190,255));
+        root.addView(sub);
+        root.addView(gap(18));
+        TextView profileTitle = text("PLAYER PROFILE",12,Color.LTGRAY); root.addView(profileTitle);
+        username = new EditText(this); username.setSingleLine(true); username.setHint("Username (offline display profile)");
+        username.setTextColor(Color.WHITE); username.setHintTextColor(Color.GRAY);
+        username.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(65,130,190)));
+        root.addView(username, new LinearLayout.LayoutParams(-1,dp(52)));
+        root.addView(gap(12));
+
+        TextView verTitle = text("GAME VERSION",12,Color.LTGRAY); root.addView(verTitle);
+        LinearLayout filters = new LinearLayout(this); filters.setOrientation(LinearLayout.HORIZONTAL);
+        for (String f : new String[]{"release","snapshot","old_beta","old_alpha"}) {
+            Button b = button(f.replace("_"," ").toUpperCase(Locale.ROOT));
+            b.setOnClickListener(v -> { filter=f; updateVersions(); });
+            filters.addView(b,new LinearLayout.LayoutParams(0,dp(42),1));
+        }
+        root.addView(filters);
+        versionSpinner = new Spinner(this);
+        root.addView(versionSpinner,new LinearLayout.LayoutParams(-1,dp(52)));
+        root.addView(gap(12));
+
+        Button download = button("DOWNLOAD CLIENT JAR");
+        download.setOnClickListener(v -> downloadSelected()); root.addView(download);
+        progress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(100); progress.setVisibility(View.GONE); root.addView(progress,new LinearLayout.LayoutParams(-1,dp(8)));
+        status = text("Loading official version list…",13,Color.LTGRAY); root.addView(status);
+        root.addView(gap(8));
+        installed = text("INSTALLED CLIENTS\nNone yet",13,Color.WHITE); root.addView(installed);
+        root.addView(gap(18));
+
+        TextView settings = text("PERFORMANCE",12,Color.LTGRAY); root.addView(settings);
+        TextView mem = text("Memory allocation: 2048 MB",14,Color.WHITE); root.addView(mem);
+        SeekBar memory = new SeekBar(this); memory.setMax(6); memory.setProgress(2);
+        memory.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar s,int p,boolean u) { memoryMb=1024+(p*512); mem.setText("Memory allocation: "+memoryMb+" MB"); }
+            public void onStartTrackingTouch(SeekBar s) {}
+            public void onStopTrackingTouch(SeekBar s) { getPreferences(0).edit().putInt("memory",memoryMb).apply(); }
+        });
+        root.addView(memory);
+        root.addView(gap(12));
+
+        TextView controlsTitle=text("TOUCH CONTROLS",12,Color.LTGRAY); root.addView(controlsTitle);
+        TextView controls=text("Recommended in-game layout\nLEFT: movement joystick • RIGHT: camera drag\nACTION: jump • attack • use • sneak • inventory\nConfigure button positions and sensitivity inside your compatible game runtime.",13,Color.WHITE);
+        root.addView(controls);
+        Button controlsBtn=button("CONTROL SETUP GUIDE"); controlsBtn.setOnClickListener(v -> new AlertDialog.Builder(this)
+            .setTitle("Touch controls").setMessage("Plt-JAVA is the version/profile manager. Touchscreen controls are rendered by the Android Java runtime while the game is running. In that runtime, enable the on-screen gamepad and arrange the movement stick on the lower left, camera area on the right, and jump/action buttons on the lower right.").setPositiveButton("OK",null).show());
+        root.addView(controlsBtn);
+        root.addView(gap(16));
+
+        Button launch=button("OPEN COMPATIBLE JAVA RUNTIME");
+        launch.setOnClickListener(v -> openRuntime()); root.addView(launch);
+        TextView warning=text("A compatible Android Java + LWJGL runtime is required to actually play. Plt-JAVA downloads official client artifacts but does not bundle a JVM or graphics drivers.",12,Color.rgb(255,190,110));
+        root.addView(warning); root.addView(gap(14));
+
+        TextView logTitle=text("DEBUG TERMINAL",12,Color.LTGRAY); root.addView(logTitle);
+        log=text("Plt-JAVA initialized.\n"); log.setTextColor(Color.rgb(120,220,160)); log.setTextSize(11);
+        log.setTypeface(Typeface.MONOSPACE); log.setBackgroundColor(Color.rgb(5,8,13)); log.setPadding(dp(10),dp(10),dp(10),dp(10)); root.addView(log);
+        Button refresh=button("REFRESH VERSION LIST"); refresh.setOnClickListener(v -> fetchVersions()); root.addView(refresh);
+    }
+    private View gap(int h) { View v=new View(this); v.setLayoutParams(new LinearLayout.LayoutParams(1,dp(h))); return v; }
+    private Button button(String label) {
+        Button b=new Button(this); b.setText(label); b.setTextSize(11); b.setTextColor(Color.WHITE);
+        b.setAllCaps(false); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(30,105,175))); return b;
+    }
+    private void loadSaved() {
+        android.content.SharedPreferences p=getPreferences(0);
+        username.setText(p.getString("username","Player"));
+        memoryMb=p.getInt("memory",2048);
+    }
+    @Override protected void onPause() {
+        super.onPause();
+        if(username!=null) getPreferences(0).edit().putString("username",username.getText().toString().trim()).putInt("memory",memoryMb).apply();
+    }
+    private void say(String s) {
+        runOnUiThread(() -> { status.setText(s); if(log!=null) log.append("\n"+s); });
+    }
+    private String get(String url) throws Exception {
+        HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
+        c.setConnectTimeout(15000); c.setReadTimeout(20000); c.setRequestProperty("User-Agent","Plt-JAVA/1.0");
+        try(InputStream in=c.getInputStream(); ByteArrayOutputStream out=new ByteArrayOutputStream()) {
+            byte[] b=new byte[8192]; int n; while((n=in.read(b))!=-1) out.write(b,0,n);
+            return out.toString("UTF-8");
+        } finally { c.disconnect(); }
+    }
+    private void fetchVersions() {
+        say("Fetching official Mojang version manifest…");
+        io.execute(() -> {
+            try {
+                JSONObject manifest=new JSONObject(get(MANIFEST)); JSONArray list=manifest.getJSONArray("versions");
+                versions.clear(); for(int i=0;i<list.length();i++) versions.add(list.getJSONObject(i));
+                runOnUiThread(this::updateVersions); say("Loaded "+versions.size()+" official versions.");
+            } catch(Exception e) { say("Version list error: "+e.getMessage()); }
+        });
+    }
+    private void updateVersions() {
+        ArrayList<String> labels=new ArrayList<>();
+        for(JSONObject v:versions) if(filter.equals(v.optString("type"))) labels.add(v.optString("id"));
+        if(labels.isEmpty()) labels.add("No versions in this channel");
+        ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,labels);
+        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item); versionSpinner.setAdapter(a);
+    }
+    private JSONObject selected() {
+        if(versionSpinner.getSelectedItem()==null) return null;
+        String id=versionSpinner.getSelectedItem().toString();
+        for(JSONObject v:versions) if(id.equals(v.optString("id"))) return v;
+        return null;
+    }
+    private void downloadSelected() {
+        JSONObject v=selected(); if(v==null) { say("Select a valid version first."); return; }
+        String id=v.optString("id");
+        progress.setVisibility(View.VISIBLE); progress.setProgress(0);
+        say("Resolving "+id+" client metadata…");
+        io.execute(() -> {
+            try {
+                JSONObject meta=new JSONObject(get(v.getString("url")));
+                JSONObject downloads=meta.getJSONObject("downloads");
+                if(!downloads.has("client")) throw new Exception("This version has no client JAR in official metadata.");
+                JSONObject client=downloads.getJSONObject("client");
+                String url=client.getString("url"), sha=client.optString("sha1","");
+                File dir=new File(getExternalFilesDir(null),"versions/"+id); if(!dir.exists()&&!dir.mkdirs()) throw new IOException("Cannot create version directory");
+                File target=new File(dir,"client.jar"), temp=new File(dir,"client.jar.part");
+                HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection(); c.setConnectTimeout(20000); c.setReadTimeout(60000);
+                long total=c.getContentLengthLong(), done=0;
+                try(InputStream in=c.getInputStream(); FileOutputStream out=new FileOutputStream(temp)) {
+                    byte[] buf=new byte[32768]; int n;
+                    while((n=in.read(buf))!=-1) {
+                        out.write(buf,0,n); done+=n; final int pct=total>0?(int)(done*100/total):0;
+                        runOnUiThread(() -> progress.setProgress(pct));
+                    }
+                } finally { c.disconnect(); }
+                if(!sha.isEmpty()&&!sha.equalsIgnoreCase(sha1(temp))) { temp.delete(); throw new Exception("SHA-1 verification failed; file removed."); }
+                if(target.exists()) target.delete();
+                if(!temp.renameTo(target)) throw new IOException("Unable to finalize downloaded JAR");
+                say("Installed "+id+" client.jar ("+(done/1024)+" KB), SHA-1 verified.");
+                runOnUiThread(() -> { progress.setProgress(100); refreshInstalled(); });
+            } catch(Exception e) { say("Download failed: "+e.getMessage()); runOnUiThread(() -> progress.setVisibility(View.GONE)); }
+        });
+    }
+    private String sha1(File file) throws Exception {
+        MessageDigest md=MessageDigest.getInstance("SHA-1");
+        try(InputStream in=new FileInputStream(file)) { byte[] b=new byte[32768]; int n; while((n=in.read(b))!=-1) md.update(b,0,n); }
+        StringBuilder s=new StringBuilder(); for(byte x:md.digest()) s.append(String.format(Locale.ROOT,"%02x",x)); return s.toString();
+    }
+    private void refreshInstalled() {
+        File dir=new File(getExternalFilesDir(null),"versions"); StringBuilder b=new StringBuilder("INSTALLED CLIENTS\n");
+        File[] dirs=dir.listFiles(); int count=0;
+        if(dirs!=null) for(File d:dirs) { File jar=new File(d,"client.jar"); if(jar.isFile()) { b.append("• ").append(d.getName()).append("\n"); count++; } }
+        if(count==0) b.append("None yet"); installed.setText(b.toString());
+    }
+    private void openRuntime() {
+        String[] packages={"com.movtery.zalithlauncher","net.kdt.pojavlaunch"};
+        for(String p:packages) {
+            android.content.Intent i=getPackageManager().getLaunchIntentForPackage(p);
+            if(i!=null) { startActivity(i); say("Opened installed runtime: "+p); return; }
+        }
+        new AlertDialog.Builder(this).setTitle("Compatible runtime required")
+            .setMessage("Install a current Android Minecraft Java runtime (for example Amethyst or PojavLauncher) separately. Then import the downloaded client version using that runtime's supported version/instance manager. Runtime launch APIs vary, so Plt-JAVA will not silently pass unsupported launch parameters.")
+            .setPositiveButton("OK",null).show();
+        say("No recognized Java runtime installed. Downloaded JARs remain in app storage.");
+    }
+    @Override protected void onDestroy() { super.onDestroy(); io.shutdown(); }
+}
