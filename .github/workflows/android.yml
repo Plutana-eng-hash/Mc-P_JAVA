@@ -21,6 +21,37 @@ jobs:
           path: runtime-source
           submodules: recursive
           fetch-depth: 1
+      - name: Enable Local Account without Microsoft sign-in
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("runtime-source/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch")
+          select_file = root / "fragments/SelectAuthFragment.java"
+          local_file = root / "fragments/LocalLoginFragment.java"
+
+          select = select_file.read_text()
+          old_select_import = "import static net.kdt.pojavlaunch.Tools.hasNoOnlineProfileDialog;\n"
+          old_select_click = 'mLocalButton.setOnClickListener(v -> hasNoOnlineProfileDialog(requireActivity(), () -> Tools.swapFragment(requireActivity(), LocalLoginFragment.class, LocalLoginFragment.TAG, null)));'
+          new_select_click = 'mLocalButton.setOnClickListener(v -> Tools.swapFragment(requireActivity(), LocalLoginFragment.class, LocalLoginFragment.TAG, null));'
+          if old_select_import not in select or old_select_click not in select:
+              raise SystemExit("Unexpected upstream SelectAuthFragment.java; refusing an unsafe patch")
+          select = select.replace(old_select_import, "").replace(old_select_click, new_select_click)
+          select_file.write_text(select)
+
+          local = local_file.read_text()
+          old_local_import = "import static net.kdt.pojavlaunch.Tools.hasOnlineProfile;\n"
+          old_local_guard = """        // This is overkill but meh
+                  if (!hasOnlineProfile()){
+                      Tools.swapFragment(requireActivity(), MainMenuFragment.class, MainMenuFragment.TAG, null);
+                  }
+          """
+          if old_local_import not in local or old_local_guard not in local:
+              raise SystemExit("Unexpected upstream LocalLoginFragment.java; refusing an unsafe patch")
+          local = local.replace(old_local_import, "").replace(old_local_guard, "")
+          local_file.write_text(local)
+          PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
         with:
