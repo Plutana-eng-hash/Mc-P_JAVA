@@ -137,7 +137,7 @@ jobs:
           tools_file = root / "Tools.java"
           tools = tools_file.read_text()
           tools, pick_count = re.subn(
-              r"(?m)^\\s*Runtime runtime = MultiRTUtils\\.forceReread\\(Tools\\.pickRuntime\\(minecraftProfile, versionJavaRequirement\\)\\);\\s*\\n\\s*JMinecraftVersionList\\.Version versionInfo = Tools\\.getVersionInfo\\(versionId\\);",
+              r"(?m)^\s*Runtime runtime = MultiRTUtils\.forceReread\(Tools\.pickRuntime\(minecraftProfile, versionJavaRequirement\)\);\s*\n\s*JMinecraftVersionList\.Version versionInfo = Tools\.getVersionInfo\(versionId\);",
               """        JMinecraftVersionList.Version versionInfo = Tools.getVersionInfo(versionId);
                   if (!NewJREUtil.installNewJreIfNeeded(activity, versionInfo)) return;
                   LauncherProfiles.load();
