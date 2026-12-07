@@ -149,6 +149,78 @@ jobs:
           if pick_count != 1:
               raise SystemExit("Could not locate runtime selection in Tools.launchMinecraft")
           tools_file.write_text(tools)
+
+          # Plt-JAVA monochrome launcher layout and direct controller access.
+          menu_file = root / "fragments/MainMenuFragment.java"
+          menu = menu_file.read_text()
+          menu = menu.replace('        Button mDiscordButton = view.findViewById(R.id.discord_button);\\n', '')
+          menu = menu.replace('        Button mCustomControlButton = view.findViewById(R.id.custom_control_button);',
+                              '        Button mControllerButton = view.findViewById(R.id.controller_button);\\n        Button mCustomControlButton = view.findViewById(R.id.custom_control_button);')
+          menu = menu.replace('        mDiscordButton.setOnClickListener(v -> Tools.openURL(requireActivity(), getString(R.string.discord_invite)));\\n', '')
+          menu = menu.replace('        mCustomControlButton.setOnClickListener(v -> startActivity(new Intent(requireContext(), CustomControlsActivity.class)));',
+                              '        mControllerButton.setOnClickListener(v -> Tools.swapFragment(requireActivity(), GamepadMapperFragment.class, GamepadMapperFragment.TAG, null));\\n        mCustomControlButton.setOnClickListener(v -> startActivity(new Intent(requireContext(), CustomControlsActivity.class)));')
+          if 'R.id.discord_button' in menu or 'mDiscordButton' in menu:
+              raise SystemExit("Discord button Java reference was not fully removed")
+          if 'R.id.controller_button' not in menu:
+              raise SystemExit("Controller shortcut was not added to MainMenuFragment")
+          menu_file.write_text(menu)
+
+          for layout_name in ("fragment_launcher.xml", "layout-land/fragment_launcher.xml"):
+              layout_file = root.parent.parent / "res" / layout_name
+              layout = layout_file.read_text()
+              layout, removed = re.subn(r'\\s*<View\\s+android:id="@\\+id/social_divider".*?</com\\.kdt\\.mcgui\\.LauncherMenuButton>', '', layout, count=1, flags=re.S)
+              if removed != 1:
+                  raise SystemExit("Could not remove Discord divider/button from " + layout_name)
+              layout = re.sub(r'android:layout_constraintEnd_toStartOf="@id/social_divider"', 'android:layout_constraintEnd_toEndOf="parent"', layout, count=1)
+              layout = re.sub(r'android:layout_constraintStart_toEndOf="@id/social_divider"', 'android:layout_constraintStart_toStartOf="parent"', layout, count=1)
+              layout = layout.replace('app:layout_constraintTop_toBottomOf="@id/news_button" />',
+                                      'app:layout_constraintTop_toBottomOf="@id/controller_button" />', 1)
+              controller = '''            <com.kdt.mcgui.LauncherMenuButton
+                  android:id="@+id/controller_button"
+                  style="@style/LauncherMenuButton.Universal"
+                  android:layout_width="match_parent"
+                  android:drawableStart="@drawable/ic_menu_custom_controls"
+                  android:text="Controller mapping"
+                  app:layout_constraintTop_toBottomOf="@id/news_button" />
+          '''
+              anchor = '            <com.kdt.mcgui.LauncherMenuButton\\n'
+              pos = layout.find(anchor, layout.find('android:id="@+id/news_button"'))
+              pos = layout.find(anchor, pos + len(anchor))
+              if pos < 0:
+                  raise SystemExit("Could not find menu button insertion point in " + layout_name)
+              layout = layout[:pos] + controller + layout[pos:]
+              layout_file.write_text(layout)
+
+          # Black/white palette; preserve contrast in menus and status/navigation bars.
+          colors_file = root.parent.parent / "res/values/colors.xml"
+          colors = colors_file.read_text()
+          for old, new in {
+              "#9649b8": "#FFFFFF",
+              "#181818": "#050505",
+              "#464646": "#252525",
+              "#242424": "#000000",
+              "#232323": "#101010",
+              "#B2B2B2": "#C8C8C8",
+          }.items():
+              colors = colors.replace(old, new)
+          colors_file.write_text(colors)
+
+          # Connected Bluetooth/USB controllers are supported by the existing mapper.
+          # Enable the SDL passthrough backend by default; users can still switch it off.
+          pref_file = root.parent.parent / "res/xml/pref_control.xml"
+          prefs = pref_file.read_text()
+          prefs = prefs.replace('android:defaultValue="false"\\n            android:key="gamepadPassthruForced"',
+                                'android:defaultValue="true"\\n            android:key="gamepadPassthruForced"')
+          if 'android:key="gamepadPassthruForced"' not in prefs:
+              raise SystemExit("Controller backend preference not found")
+          pref_file.write_text(prefs)
+
+          pref_java_file = root / "prefs/LauncherPreferences.java"
+          pref_java = pref_java_file.read_text()
+          pref_java = pref_java.replace('DEFAULT_PREF.getBoolean("gamepadPassthruForced",false)',
+                                        'DEFAULT_PREF.getBoolean("gamepadPassthruForced",true)')
+          pref_java_file.write_text(pref_java)
+
           PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
