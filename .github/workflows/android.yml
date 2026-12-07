@@ -148,8 +148,10 @@ jobs:
           # LWJGL3ify's client JAR is a public game file. Let the standard
           # MinecraftDownloader fetch it for Local Accounts instead of blocking launch.
           launcher = launcher_file.read_text()
+          # Remove the account/network rejection inside the LWJGL3ify missing-JAR
+          # check. The normal version downloader handles the public JAR download.
           launcher, lwjgl3ify_gate_count = re.subn(
-              r"(?s)\\s*if \\(!lwjgl3ifyClientJar\\.exists\\(\\)\\)\\s*\\{\\s*if \\(mAccountSpinner\\.getSelectedAccount\\(\\)\\.isLocal\\(\\) \\|\\| !isOnline\\(this\\)\\)\\s*\\{\\s*Tools\\.dialogOnUiThread\\(this, R\\.string\\.global_error, R\\.string\\.mc_download_failed\\);\\s*return false;\\s*\\}\\s*\\}",
+              r"(?ms)^\\s*if\\s*\\(mAccountSpinner\\.getSelectedAccount\\(\\)\\.isLocal\\(\\)\\s*\\|\\|\\s*!isOnline\\(this\\)\\)\\s*\\{\\s*Tools\\.dialogOnUiThread\\(this, R\\.string\\.global_error, R\\.string\\.mc_download_failed\\);\\s*return false;\\s*\\}",
               "",
               launcher,
               count=1
