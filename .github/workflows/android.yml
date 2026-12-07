@@ -88,7 +88,23 @@ jobs:
                   });"""
           if old_jar_gate not in menu:
               raise SystemExit("Could not remove Execute a JAR Microsoft-account gate")
-          menu_file.write_text(menu.replace(old_jar_gate, new_jar_gate, 1))
+          menu = menu.replace(old_jar_gate, new_jar_gate, 1)
+
+          # The game directory is local app storage. Opening it must never depend
+          # on Microsoft authentication or an online profile.
+          old_directory_gate = """        mOpenDirectoryButton.setOnClickListener((v)-> {
+                      if (Tools.isDemoProfile(v.getContext())){ // Say a different message when on demo profile since they might see the hidden demo folder
+                          hasNoOnlineProfileDialog(getActivity(), getString(R.string.demo_unsupported), getString(R.string.change_account));
+                      } else if (!hasOnlineProfile()) { // Otherwise display the generic pop-up to log in
+                          hasNoOnlineProfileDialog(requireActivity());
+                      } else openPath(v.getContext(), getCurrentProfileDirectory(), false);
+
+                  });"""
+          new_directory_gate = """        mOpenDirectoryButton.setOnClickListener(v ->
+                  openPath(v.getContext(), getCurrentProfileDirectory(), false));"""
+          if old_directory_gate not in menu:
+              raise SystemExit("Could not remove Microsoft-account gate from Open Game Directory")
+          menu_file.write_text(menu.replace(old_directory_gate, new_directory_gate, 1))
 
           # Local profiles must still use Mojang's public metadata/client-JAR,
           # library and asset downloads whenever internet is available.
