@@ -358,6 +358,118 @@ jobs:
           )
           control_button_file.write_text(control_button)
 
+          # Make the Minecraft hotbar touch overlay easier to hit without
+          # changing the actual rendered Minecraft HUD. Track one finger for
+          # the full gesture, clamp slot selection, and ignore extra fingers.
+          hotbar_file = root / "customcontrols/mouse/HotbarView.java"
+          hotbar = hotbar_file.read_text()
+          old_size = """        marginLayoutParams.width = mWidth = mcScale(180);
+                  marginLayoutParams.height = height = mcScale(20);"""
+          new_size = """        // Match the vanilla 9-slot hotbar width, but use a taller invisible
+                  // hit target so taps register reliably near the top/bottom edge.
+                  marginLayoutParams.width = mWidth = mcScale(182);
+                  marginLayoutParams.height = height = mcScale(44);"""
+          if hotbar.count(old_size) != 1:
+              raise SystemExit("Could not locate HotbarView touch target dimensions")
+          hotbar = hotbar.replace(old_size, new_size, 1)
+          hotbar_field_marker = "    private int mLastIndex = -1;"
+          if hotbar.count(hotbar_field_marker) != 1:
+              raise SystemExit("Could not locate HotbarView selected slot state")
+          hotbar = hotbar.replace(
+              hotbar_field_marker,
+              hotbar_field_marker + "\\n    private int mActivePointerId = MotionEvent.INVALID_POINTER_ID;",
+              1
+          )
+          touch_start = "    @SuppressWarnings(\"ClickableViewAccessibility\") // performClick does not report coordinates.\\n    @Override\\n    public boolean onTouchEvent(MotionEvent event) {"
+          touch_end = "    private boolean isLastEventInGesture(int actionMasked) {"
+          if hotbar.count(touch_start) != 1 or hotbar.count(touch_end) != 1:
+              raise SystemExit("Could not locate HotbarView touch handler")
+          start = hotbar.index(touch_start)
+          end = hotbar.index(touch_end, start)
+          hotbar_touch = """    private boolean updateHotbarSlot(MotionEvent event, int pointerIndex,
+                                               boolean lastEvent, boolean hasDoubleTapped) {
+                  if (pointerIndex < 0 || pointerIndex >= event.getPointerCount()) return true;
+                  if (lastEvent) mDropGesture.cancel();
+                  else mDropGesture.submit();
+
+                  float x = event.getX(pointerIndex);
+                  if (x < 0 || x >= mWidth || mWidth <= 0) {
+                      mDropGesture.cancel();
+                      return true;
+                  }
+
+                  // Equal-width hit zones ensure each of the nine slots is selectable.
+                  int hotbarIndex = Math.min(HOTBAR_KEYS.length - 1,
+                          (int) (x * HOTBAR_KEYS.length / (float) mWidth));
+                  if (hotbarIndex == mLastIndex) {
+                      if (hasDoubleTapped && !LauncherPreferences.PREF_DISABLE_SWAP_HAND) {
+                          CallbackBridge.sendKeyPress(LwjglGlfwKeycode.GLFW_KEY_F);
+                      }
+                      return true;
+                  }
+
+                  mLastIndex = hotbarIndex;
+                  CallbackBridge.sendKeyPress(HOTBAR_KEYS[hotbarIndex]);
+                  mDropGesture.cancel();
+                  if (!lastEvent) mDropGesture.submit();
+                  return true;
+              }
+
+              @SuppressWarnings("ClickableViewAccessibility")
+              @Override
+              public boolean onTouchEvent(MotionEvent event) {
+                  if (!CallbackBridge.isGrabbing()) {
+                      mDropGesture.cancel();
+                      mActivePointerId = MotionEvent.INVALID_POINTER_ID;
+                      return false;
+                  }
+
+                  final int action = event.getActionMasked();
+                  final boolean hasDoubleTapped = mDoubleTapDetector.onTouchEvent(event);
+                  switch (action) {
+                      case MotionEvent.ACTION_DOWN:
+                          mActivePointerId = event.getPointerId(0);
+                          return updateHotbarSlot(event, 0, false, hasDoubleTapped);
+
+                      case MotionEvent.ACTION_MOVE: {
+                          int pointerIndex = event.findPointerIndex(mActivePointerId);
+                          if (pointerIndex < 0) return true;
+                          return updateHotbarSlot(event, pointerIndex, false, hasDoubleTapped);
+                      }
+
+                      case MotionEvent.ACTION_POINTER_DOWN:
+                          // A second finger must not steal or change the active hotbar gesture.
+                          return true;
+
+                      case MotionEvent.ACTION_POINTER_UP:
+                          if (event.getPointerId(event.getActionIndex()) == mActivePointerId) {
+                              mDropGesture.cancel();
+                              mActivePointerId = MotionEvent.INVALID_POINTER_ID;
+                          }
+                          return true;
+
+                      case MotionEvent.ACTION_UP:
+                          if (mActivePointerId != MotionEvent.INVALID_POINTER_ID) {
+                              updateHotbarSlot(event, event.getActionIndex(), true, hasDoubleTapped);
+                          }
+                          mDropGesture.cancel();
+                          mActivePointerId = MotionEvent.INVALID_POINTER_ID;
+                          return true;
+
+                      case MotionEvent.ACTION_CANCEL:
+                          mDropGesture.cancel();
+                          mActivePointerId = MotionEvent.INVALID_POINTER_ID;
+                          return true;
+
+                      default:
+                          return true;
+                  }
+              }
+
+          """
+          hotbar = hotbar[:start] + hotbar_touch + hotbar[end:]
+          hotbar_file.write_text(hotbar)
+
           # Increase spacing and tap target height for launcher menu controls in
           # both portrait and landscape layouts without changing their actions.
           for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launcher.xml"):
