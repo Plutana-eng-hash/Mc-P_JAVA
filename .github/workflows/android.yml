@@ -109,9 +109,9 @@ jobs:
           # Tools.pickRuntime() crashed when no runtime existed.
           newjre_file = root / "NewJREUtil.java"
           newjre = newjre_file.read_text()
-          old_legacy_runtime = '''        if (versionInfo.javaVersion == null || versionInfo.javaVersion.component.equalsIgnoreCase("jre-legacy"))
-                    return true;'''
-          new_legacy_runtime = '''        if (versionInfo.javaVersion == null || versionInfo.javaVersion.component.equalsIgnoreCase("jre-legacy")) {
+          newjre, legacy_count = re.subn(
+              r'(?m)^\\s*if \\(versionInfo\\.javaVersion == null \\|\\| versionInfo\\.javaVersion\\.component\\.equalsIgnoreCase\\("jre-legacy"\\)\\)\\s*return true;',
+              """        if (versionInfo.javaVersion == null || versionInfo.javaVersion.component.equalsIgnoreCase("jre-legacy")) {
                     String java8 = MultiRTUtils.getExactJreName(8);
                     if (java8 == null) {
                         tryDownloadRuntime(activity, 8);
@@ -126,10 +126,12 @@ jobs:
                     legacyProfile.javaDir = Tools.LAUNCHERPROFILES_RTPREFIX + java8;
                     LauncherProfiles.write();
                     return true;
-                }'''
-          if old_legacy_runtime not in newjre:
+                }""",
+              newjre, count=1
+          )
+          if legacy_count != 1:
               raise SystemExit("Could not locate legacy Java runtime bypass in NewJREUtil")
-          newjre_file.write_text(newjre.replace(old_legacy_runtime, new_legacy_runtime, 1))
+          newjre_file.write_text(newjre)
 
           # Run the upstream runtime installer/selector before pickRuntime().
           tools_file = root / "Tools.java"
