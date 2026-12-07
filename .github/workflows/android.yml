@@ -271,7 +271,7 @@ jobs:
                           }
                           // Re-entering the original button does not re-press it, and
                           // moving over a different button can never transfer this press.
-                          mIsPointerOutOfBounds = outside;
+                          mIsPointerOutOfBounds = mIsPointerOutOfBounds || outside;
                           break;
                       }
 
