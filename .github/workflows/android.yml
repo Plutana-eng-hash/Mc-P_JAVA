@@ -145,16 +145,8 @@ jobs:
           profile_type = profile_type.replace(old_try_install, new_try_install, 1)
           profile_type_file.write_text(profile_type)
 
-          # LWJGL3ify's client JAR is a public game file. Let the standard
-          # MinecraftDownloader fetch it for Local Accounts instead of blocking launch.
-          launcher = launcher_file.read_text()
-          # Disable only the Local Account/network rejection. The standard downloader
-          # retrieves the public LWJGL3ify JAR when it is missing.
-          old_lwjgl3ify_condition = "if (mAccountSpinner.getSelectedAccount().isLocal() || !isOnline(this)){"
-          if launcher.count(old_lwjgl3ify_condition) != 1:
-              raise SystemExit("Could not locate LWJGL3ify Local Account download restriction")
-          launcher = launcher.replace(old_lwjgl3ify_condition, "if (false){", 1)
-          launcher_file.write_text(launcher)
+          # The earlier public-JAR download patch already removes the same
+          # Local Account/network guard used by LWJGL3ify.
 
           # Install a compatible Android Java runtime before launch. The upstream
           # launcher previously skipped Java 8 setup for legacy versions, then
