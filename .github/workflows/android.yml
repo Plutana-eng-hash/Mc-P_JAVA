@@ -239,15 +239,37 @@ jobs:
               field_marker + "\n    private int mActivePointerId = MotionEvent.INVALID_POINTER_ID;",
               1
           )
+          look_fields = "    private MotionEvent mPendingLookDown;\n    private boolean mLookGestureStarted = false;"
+          if control_button.count(look_fields) != 0:
+              raise SystemExit("Look-through fields already exist unexpectedly")
+          control_button = control_button.replace(
+              "    private int mActivePointerId = MotionEvent.INVALID_POINTER_ID;",
+              "    private int mActivePointerId = MotionEvent.INVALID_POINTER_ID;\n" + look_fields,
+              1
+          )
           touch_start_marker = '    @SuppressLint("ClickableViewAccessibility")\n    @Override\n    public boolean onTouchEvent(MotionEvent event) {'
           touch_end_marker = '    @SuppressWarnings("BooleanMethodIsAlwaysInverted")'
           if control_button.count(touch_start_marker) != 1 or control_button.count(touch_end_marker) != 1:
               raise SystemExit("Could not locate ControlButton touch handler boundaries")
           touch_start = control_button.index(touch_start_marker)
           touch_end = control_button.index(touch_end_marker, touch_start)
-          if touch_end <= touch_start:
-              raise SystemExit("ControlButton touch handler boundaries are invalid")
-          touch_method = """    @SuppressLint("ClickableViewAccessibility")
+          touch_method = """    private void dispatchLookEvent(MotionEvent sourceEvent) {
+              View gameSurface = getControlLayoutParent().getGameSurface();
+              if (gameSurface == null) return;
+              int[] buttonLocation = new int[2];
+              int[] surfaceLocation = new int[2];
+              getLocationOnScreen(buttonLocation);
+              gameSurface.getLocationOnScreen(surfaceLocation);
+              MotionEvent forwarded = MotionEvent.obtain(sourceEvent);
+              forwarded.offsetLocation(
+                      buttonLocation[0] - surfaceLocation[0],
+                      buttonLocation[1] - surfaceLocation[1]
+              );
+              gameSurface.dispatchTouchEvent(forwarded);
+              forwarded.recycle();
+          }
+
+          @SuppressLint("ClickableViewAccessibility")
           @Override
           public boolean onTouchEvent(MotionEvent event) {
               final int action = event.getActionMasked();
@@ -255,29 +277,28 @@ jobs:
                   case MotionEvent.ACTION_DOWN:
                       mActivePointerId = event.getPointerId(0);
                       mIsPointerOutOfBounds = false;
+                      mLookGestureStarted = false;
+                      if (mPendingLookDown != null) mPendingLookDown.recycle();
+                      mPendingLookDown = MotionEvent.obtain(event);
                       if (!getProperties().isToggle) sendKeyPresses(true);
                       break;
 
                   case MotionEvent.ACTION_POINTER_DOWN:
-                      // Keep this press owned by the pointer that first touched this button.
+                      // Additional fingers do not take ownership of this button.
                       break;
 
                   case MotionEvent.ACTION_MOVE: {
                       int pointerIndex = event.findPointerIndex(mActivePointerId);
                       if (pointerIndex < 0) break;
                       if (getProperties().passThruEnabled && CallbackBridge.isGrabbing()) {
-                          View gameSurface = getControlLayoutParent().getGameSurface();
-                          if (gameSurface != null) gameSurface.dispatchTouchEvent(event);
+                          if (!mLookGestureStarted && mPendingLookDown != null) {
+                              dispatchLookEvent(mPendingLookDown);
+                              mLookGestureStarted = true;
+                          }
+                          if (mLookGestureStarted) dispatchLookEvent(event);
                       }
-                      float x = event.getX(pointerIndex);
-                      float y = event.getY(pointerIndex);
-                      boolean outside = x < 0 || x >= getWidth() || y < 0 || y >= getHeight();
-                      if (outside && !mIsPointerOutOfBounds && !getProperties().isToggle) {
-                          sendKeyPresses(false);
-                      }
-                      // Once the finger leaves, cancel this gesture permanently.
-                      // It cannot re-press or transfer to a neighboring button.
-                      mIsPointerOutOfBounds = mIsPointerOutOfBounds || outside;
+                      // Keep the original button held while the same finger drags
+                      // across it or over neighboring controls. Never transfer presses.
                       break;
                   }
 
@@ -285,23 +306,35 @@ jobs:
                   case MotionEvent.ACTION_UP: {
                       int liftedPointerId = event.getPointerId(event.getActionIndex());
                       if (liftedPointerId != mActivePointerId) break;
-                      if (getProperties().passThruEnabled) {
-                          View gameSurface = getControlLayoutParent().getGameSurface();
-                          if (gameSurface != null) gameSurface.dispatchTouchEvent(event);
+                      if (mLookGestureStarted && getProperties().passThruEnabled) {
+                          dispatchLookEvent(event);
                       }
-                      if (!mIsPointerOutOfBounds) {
-                          if (!triggerToggle()) sendKeyPresses(false);
-                      } else if (!getProperties().isToggle) {
+                      if (mPendingLookDown != null) {
+                          mPendingLookDown.recycle();
+                          mPendingLookDown = null;
+                      }
+                      if (!mLookGestureStarted && !triggerToggle()) {
+                          sendKeyPresses(false);
+                      } else if (mLookGestureStarted && !getProperties().isToggle) {
                           sendKeyPresses(false);
                       }
                       mActivePointerId = MotionEvent.INVALID_POINTER_ID;
+                      mLookGestureStarted = false;
                       mIsPointerOutOfBounds = false;
                       break;
                   }
 
                   case MotionEvent.ACTION_CANCEL:
+                      if (mLookGestureStarted && getProperties().passThruEnabled) {
+                          dispatchLookEvent(event);
+                      }
+                      if (mPendingLookDown != null) {
+                          mPendingLookDown.recycle();
+                          mPendingLookDown = null;
+                      }
                       if (!getProperties().isToggle) sendKeyPresses(false);
                       mActivePointerId = MotionEvent.INVALID_POINTER_ID;
+                      mLookGestureStarted = false;
                       mIsPointerOutOfBounds = false;
                       break;
 
@@ -312,9 +345,17 @@ jobs:
           }
 
 
-
           """
           control_button = control_button[:touch_start] + touch_method + control_button[touch_end:]
+          # Enable look-through for gameplay controls while retaining normal tap/key handling.
+          constructor_marker = "        setProperties(preProcessProperties(properties, layout));"
+          if control_button.count(constructor_marker) != 1:
+              raise SystemExit("Could not enable look-through on ControlButton")
+          control_button = control_button.replace(
+              constructor_marker,
+              constructor_marker + "\n        mProperties.passThruEnabled = true;",
+              1
+          )
           control_button_file.write_text(control_button)
 
           # Increase spacing and tap target height for launcher menu controls in
