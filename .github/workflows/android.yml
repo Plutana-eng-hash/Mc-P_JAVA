@@ -227,6 +227,109 @@ jobs:
                   raise SystemExit("Could not connect custom controls below controller button in " + layout_name)
               layout_file.write_text(layout)
 
+          # Make GUI button presses belong to the original finger/button only.
+          # A drag off a button releases it; drifting onto another button never activates it.
+          control_button_file = root / "customcontrols/buttons/ControlButton.java"
+          control_button = control_button_file.read_text()
+          field_marker = "    protected boolean mIsPointerOutOfBounds = false;"
+          if control_button.count(field_marker) != 1:
+              raise SystemExit("Could not find ControlButton pointer state")
+          control_button = control_button.replace(
+              field_marker,
+              field_marker + "\\n    private int mActivePointerId = MotionEvent.INVALID_POINTER_ID;",
+              1
+          )
+          control_button, touch_method_count = re.subn(
+              r'(?s)    @SuppressLint\\("ClickableViewAccessibility"\\)\\n    @Override\\n    public boolean onTouchEvent\\(MotionEvent event\\) \\{.*?\\n    \\}\\n\\n\\n\\n    @SuppressWarnings',
+              """    @SuppressLint("ClickableViewAccessibility")
+              @Override
+              public boolean onTouchEvent(MotionEvent event) {
+                  final int action = event.getActionMasked();
+                  switch (action) {
+                      case MotionEvent.ACTION_DOWN:
+                          mActivePointerId = event.getPointerId(0);
+                          mIsPointerOutOfBounds = false;
+                          if (!getProperties().isToggle) sendKeyPresses(true);
+                          break;
+
+                      case MotionEvent.ACTION_POINTER_DOWN:
+                          // This control remains owned by the finger that first pressed it.
+                          break;
+
+                      case MotionEvent.ACTION_MOVE: {
+                          int pointerIndex = event.findPointerIndex(mActivePointerId);
+                          if (pointerIndex < 0) break;
+                          if (getProperties().passThruEnabled && CallbackBridge.isGrabbing()) {
+                              View gameSurface = getControlLayoutParent().getGameSurface();
+                              if (gameSurface != null) gameSurface.dispatchTouchEvent(event);
+                          }
+                          float x = event.getX(pointerIndex);
+                          float y = event.getY(pointerIndex);
+                          boolean outside = x < 0 || x >= getWidth() || y < 0 || y >= getHeight();
+                          if (outside && !mIsPointerOutOfBounds) {
+                              if (!getProperties().isToggle) sendKeyPresses(false);
+                          }
+                          // Re-entering the original button does not re-press it, and
+                          // moving over a different button can never transfer this press.
+                          mIsPointerOutOfBounds = outside;
+                          break;
+                      }
+
+                      case MotionEvent.ACTION_POINTER_UP:
+                      case MotionEvent.ACTION_UP: {
+                          int liftedPointerId = event.getPointerId(event.getActionIndex());
+                          if (liftedPointerId != mActivePointerId) break;
+                          if (getProperties().passThruEnabled) {
+                              View gameSurface = getControlLayoutParent().getGameSurface();
+                              if (gameSurface != null) gameSurface.dispatchTouchEvent(event);
+                          }
+                          if (!mIsPointerOutOfBounds && action != MotionEvent.ACTION_CANCEL) {
+                              if (!triggerToggle()) sendKeyPresses(false);
+                          } else if (!getProperties().isToggle) {
+                              sendKeyPresses(false);
+                          }
+                          mActivePointerId = MotionEvent.INVALID_POINTER_ID;
+                          mIsPointerOutOfBounds = false;
+                          break;
+                      }
+
+                      case MotionEvent.ACTION_CANCEL:
+                          if (!getProperties().isToggle) sendKeyPresses(false);
+                          mActivePointerId = MotionEvent.INVALID_POINTER_ID;
+                          mIsPointerOutOfBounds = false;
+                          break;
+
+                      default:
+                          return false;
+                  }
+                  return super.onTouchEvent(event);
+              }
+
+
+
+              @SuppressWarnings""",
+              control_button,
+              count=1
+          )
+          if touch_method_count != 1:
+              raise SystemExit("Could not replace ControlButton touch handler")
+          control_button_file.write_text(control_button)
+
+          # Increase spacing and tap target height for launcher menu controls in
+          # both portrait and landscape layouts without changing their actions.
+          for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launcher.xml"):
+              layout_file = res_root / layout_name
+              layout = layout_file.read_text()
+              layout, spaced_count = re.subn(
+                  r'(<com\\.kdt\\.mcgui\\.LauncherMenuButton\\b.*?)(\\s*/>)',
+                  lambda match: match.group(1) + '\\n                android:layout_marginStart="@dimen/_10sdp"\\n                android:layout_marginEnd="@dimen/_10sdp"\\n                android:layout_marginTop="@dimen/_8sdp"\\n                android:minHeight="@dimen/_62sdp"' + match.group(2),
+                  layout,
+                  flags=re.S
+              )
+              if spaced_count < 4:
+                  raise SystemExit("Expected launcher menu buttons were not found in " + layout_name)
+              layout_file.write_text(layout)
+
           # Black/white palette; preserve contrast in menus and status/navigation bars.
           colors_file = res_root / "values/colors.xml"
           colors = colors_file.read_text()
