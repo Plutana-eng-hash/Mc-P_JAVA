@@ -239,7 +239,7 @@ jobs:
               field_marker + "\n    private int mActivePointerId = MotionEvent.INVALID_POINTER_ID;",
               1
           )
-          touch_start_marker = '    @SuppressLint("ClickableViewAccessibility")\\n    @Override\\n    public boolean onTouchEvent(MotionEvent event) {'
+          touch_start_marker = '    @SuppressLint("ClickableViewAccessibility")\n    @Override\n    public boolean onTouchEvent(MotionEvent event) {'
           touch_end_marker = '    @SuppressWarnings("BooleanMethodIsAlwaysInverted")'
           if control_button.count(touch_start_marker) != 1 or control_button.count(touch_end_marker) != 1:
               raise SystemExit("Could not locate ControlButton touch handler boundaries")
