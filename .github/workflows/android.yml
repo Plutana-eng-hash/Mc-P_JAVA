@@ -236,11 +236,11 @@ jobs:
               raise SystemExit("Could not find ControlButton pointer state")
           control_button = control_button.replace(
               field_marker,
-              field_marker + "\\n    private int mActivePointerId = MotionEvent.INVALID_POINTER_ID;",
+              field_marker + "\n    private int mActivePointerId = MotionEvent.INVALID_POINTER_ID;",
               1
           )
           control_button, touch_method_count = re.subn(
-              r'(?s)    @SuppressLint\\("ClickableViewAccessibility"\\)\\n    @Override\\n    public boolean onTouchEvent\\(MotionEvent event\\) \\{.*?\\n    \\}\\n\\n\\n\\n    @SuppressWarnings',
+              r'(?s)    @SuppressLint\("ClickableViewAccessibility"\)\n    @Override\n    public boolean onTouchEvent\(MotionEvent event\) \{.*?\n    \}\n\n\n\n    @SuppressWarnings',
               """    @SuppressLint("ClickableViewAccessibility")
               @Override
               public boolean onTouchEvent(MotionEvent event) {
@@ -321,8 +321,8 @@ jobs:
               layout_file = res_root / layout_name
               layout = layout_file.read_text()
               layout, spaced_count = re.subn(
-                  r'(<com\\.kdt\\.mcgui\\.LauncherMenuButton\\b.*?)(\\s*/>)',
-                  lambda match: match.group(1) + '\\n                android:layout_marginStart="@dimen/_10sdp"\\n                android:layout_marginEnd="@dimen/_10sdp"\\n                android:layout_marginTop="@dimen/_8sdp"\\n                android:minHeight="@dimen/_62sdp"' + match.group(2),
+                  r'(<com\.kdt\.mcgui\.LauncherMenuButton\b.*?)(\s*/>)',
+                  lambda match: match.group(1) + '\n                android:layout_marginStart="@dimen/_10sdp"\n                android:layout_marginEnd="@dimen/_10sdp"\n                android:layout_marginTop="@dimen/_8sdp"\n                android:minHeight="@dimen/_62sdp"' + match.group(2),
                   layout,
                   flags=re.S
               )
