@@ -239,80 +239,82 @@ jobs:
               field_marker + "\n    private int mActivePointerId = MotionEvent.INVALID_POINTER_ID;",
               1
           )
-          control_button, touch_method_count = re.subn(
-              r'(?s)    @SuppressLint\("ClickableViewAccessibility"\)\n    @Override\n    public boolean onTouchEvent\(MotionEvent event\) \{.*?\n    \}\n\n\n\n    @SuppressWarnings',
-              """    @SuppressLint("ClickableViewAccessibility")
-              @Override
-              public boolean onTouchEvent(MotionEvent event) {
-                  final int action = event.getActionMasked();
-                  switch (action) {
-                      case MotionEvent.ACTION_DOWN:
-                          mActivePointerId = event.getPointerId(0);
-                          mIsPointerOutOfBounds = false;
-                          if (!getProperties().isToggle) sendKeyPresses(true);
-                          break;
+          touch_start_marker = '    @SuppressLint("ClickableViewAccessibility")\\n    @Override\\n    public boolean onTouchEvent(MotionEvent event) {'
+          touch_end_marker = '    @SuppressWarnings("BooleanMethodIsAlwaysInverted")'
+          if control_button.count(touch_start_marker) != 1 or control_button.count(touch_end_marker) != 1:
+              raise SystemExit("Could not locate ControlButton touch handler boundaries")
+          touch_start = control_button.index(touch_start_marker)
+          touch_end = control_button.index(touch_end_marker, touch_start)
+          if touch_end <= touch_start:
+              raise SystemExit("ControlButton touch handler boundaries are invalid")
+          touch_method = """    @SuppressLint("ClickableViewAccessibility")
+          @Override
+          public boolean onTouchEvent(MotionEvent event) {
+              final int action = event.getActionMasked();
+              switch (action) {
+                  case MotionEvent.ACTION_DOWN:
+                      mActivePointerId = event.getPointerId(0);
+                      mIsPointerOutOfBounds = false;
+                      if (!getProperties().isToggle) sendKeyPresses(true);
+                      break;
 
-                      case MotionEvent.ACTION_POINTER_DOWN:
-                          // This control remains owned by the finger that first pressed it.
-                          break;
+                  case MotionEvent.ACTION_POINTER_DOWN:
+                      // Keep this press owned by the pointer that first touched this button.
+                      break;
 
-                      case MotionEvent.ACTION_MOVE: {
-                          int pointerIndex = event.findPointerIndex(mActivePointerId);
-                          if (pointerIndex < 0) break;
-                          if (getProperties().passThruEnabled && CallbackBridge.isGrabbing()) {
-                              View gameSurface = getControlLayoutParent().getGameSurface();
-                              if (gameSurface != null) gameSurface.dispatchTouchEvent(event);
-                          }
-                          float x = event.getX(pointerIndex);
-                          float y = event.getY(pointerIndex);
-                          boolean outside = x < 0 || x >= getWidth() || y < 0 || y >= getHeight();
-                          if (outside && !mIsPointerOutOfBounds) {
-                              if (!getProperties().isToggle) sendKeyPresses(false);
-                          }
-                          // Re-entering the original button does not re-press it, and
-                          // moving over a different button can never transfer this press.
-                          mIsPointerOutOfBounds = mIsPointerOutOfBounds || outside;
-                          break;
+                  case MotionEvent.ACTION_MOVE: {
+                      int pointerIndex = event.findPointerIndex(mActivePointerId);
+                      if (pointerIndex < 0) break;
+                      if (getProperties().passThruEnabled && CallbackBridge.isGrabbing()) {
+                          View gameSurface = getControlLayoutParent().getGameSurface();
+                          if (gameSurface != null) gameSurface.dispatchTouchEvent(event);
                       }
-
-                      case MotionEvent.ACTION_POINTER_UP:
-                      case MotionEvent.ACTION_UP: {
-                          int liftedPointerId = event.getPointerId(event.getActionIndex());
-                          if (liftedPointerId != mActivePointerId) break;
-                          if (getProperties().passThruEnabled) {
-                              View gameSurface = getControlLayoutParent().getGameSurface();
-                              if (gameSurface != null) gameSurface.dispatchTouchEvent(event);
-                          }
-                          if (!mIsPointerOutOfBounds && action != MotionEvent.ACTION_CANCEL) {
-                              if (!triggerToggle()) sendKeyPresses(false);
-                          } else if (!getProperties().isToggle) {
-                              sendKeyPresses(false);
-                          }
-                          mActivePointerId = MotionEvent.INVALID_POINTER_ID;
-                          mIsPointerOutOfBounds = false;
-                          break;
+                      float x = event.getX(pointerIndex);
+                      float y = event.getY(pointerIndex);
+                      boolean outside = x < 0 || x >= getWidth() || y < 0 || y >= getHeight();
+                      if (outside && !mIsPointerOutOfBounds && !getProperties().isToggle) {
+                          sendKeyPresses(false);
                       }
-
-                      case MotionEvent.ACTION_CANCEL:
-                          if (!getProperties().isToggle) sendKeyPresses(false);
-                          mActivePointerId = MotionEvent.INVALID_POINTER_ID;
-                          mIsPointerOutOfBounds = false;
-                          break;
-
-                      default:
-                          return false;
+                      // Once the finger leaves, cancel this gesture permanently.
+                      // It cannot re-press or transfer to a neighboring button.
+                      mIsPointerOutOfBounds = mIsPointerOutOfBounds || outside;
+                      break;
                   }
-                  return super.onTouchEvent(event);
+
+                  case MotionEvent.ACTION_POINTER_UP:
+                  case MotionEvent.ACTION_UP: {
+                      int liftedPointerId = event.getPointerId(event.getActionIndex());
+                      if (liftedPointerId != mActivePointerId) break;
+                      if (getProperties().passThruEnabled) {
+                          View gameSurface = getControlLayoutParent().getGameSurface();
+                          if (gameSurface != null) gameSurface.dispatchTouchEvent(event);
+                      }
+                      if (!mIsPointerOutOfBounds) {
+                          if (!triggerToggle()) sendKeyPresses(false);
+                      } else if (!getProperties().isToggle) {
+                          sendKeyPresses(false);
+                      }
+                      mActivePointerId = MotionEvent.INVALID_POINTER_ID;
+                      mIsPointerOutOfBounds = false;
+                      break;
+                  }
+
+                  case MotionEvent.ACTION_CANCEL:
+                      if (!getProperties().isToggle) sendKeyPresses(false);
+                      mActivePointerId = MotionEvent.INVALID_POINTER_ID;
+                      mIsPointerOutOfBounds = false;
+                      break;
+
+                  default:
+                      return false;
               }
+              return super.onTouchEvent(event);
+          }
 
 
 
-              @SuppressWarnings""",
-              control_button,
-              count=1
-          )
-          if touch_method_count != 1:
-              raise SystemExit("Could not replace ControlButton touch handler")
+          """
+          control_button = control_button[:touch_start] + touch_method + control_button[touch_end:]
           control_button_file.write_text(control_button)
 
           # Increase spacing and tap target height for launcher menu controls in
