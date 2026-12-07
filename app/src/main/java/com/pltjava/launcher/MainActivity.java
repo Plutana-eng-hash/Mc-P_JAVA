@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Color.rgb(12,16,25));
         buildUi();
         loadSaved();
+        refreshInstalled();
         fetchVersions();
     }
 
@@ -64,7 +65,7 @@ public class MainActivity extends Activity {
 
         TextView verTitle = text("GAME VERSION",12,Color.LTGRAY); root.addView(verTitle);
         LinearLayout filters = new LinearLayout(this); filters.setOrientation(LinearLayout.HORIZONTAL);
-        for (String f : new String[]{"release","snapshot","old_beta","old_alpha"}) {
+        for (String f : new String[]{"release","snapshot","old_beta","old_alpha","gist"}) {
             Button b = button(f.replace("_"," ").toUpperCase(Locale.ROOT));
             b.setOnClickListener(v -> { filter=f; updateVersions(); });
             filters.addView(b,new LinearLayout.LayoutParams(0,dp(42),1));
@@ -85,7 +86,7 @@ public class MainActivity extends Activity {
 
         TextView settings = text("PERFORMANCE",12,Color.LTGRAY); root.addView(settings);
         TextView mem = text("Memory allocation: 2048 MB",14,Color.WHITE); root.addView(mem);
-        SeekBar memory = new SeekBar(this); memory.setMax(6); memory.setProgress(2);
+        SeekBar memory = new SeekBar(this); memory.setMax(6); memory.setProgress(Math.max(0,Math.min(6,(memoryMb-1024)/512)));
         memory.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar s,int p,boolean u) { memoryMb=1024+(p*512); mem.setText("Memory allocation: "+memoryMb+" MB"); }
             public void onStartTrackingTouch(SeekBar s) {}
@@ -143,11 +144,24 @@ public class MainActivity extends Activity {
             try {
                 JSONObject manifest=new JSONObject(get(MANIFEST)); JSONArray list=manifest.getJSONArray("versions");
                 versions.clear(); for(int i=0;i<list.length();i++) versions.add(list.getJSONObject(i));
-                runOnUiThread(this::updateVersions); say("Loaded "+versions.size()+" official versions.");
+                int added=0;
+                String md=get(GIST);
+                for(String line:md.split("\\r?\\n")) {
+                    String[] cells=line.split("\\|");
+                    if(cells.length>=4 && !cells[1].trim().equalsIgnoreCase("Minecraft Version") && cells[1].trim().matches("[0-9a-zA-Z._-]+")) {
+                        String id=cells[1].trim(), clientUrl=cells[3].trim();
+                        if(clientUrl.startsWith("https://") && findVersion(id)==null) {
+                            JSONObject extra=new JSONObject(); extra.put("id",id); extra.put("type","gist");
+                            extra.put("url",clientUrl); extra.put("direct",true); versions.add(extra); added++;
+                        }
+                    }
+                }
+                final int gistAdded=added;
+                runOnUiThread(this::updateVersions); say("Loaded "+list.length()+" official versions and "+gistAdded+" additional Gist entries.");
             } catch(Exception e) { say("Version list error: "+e.getMessage()); }
         });
     }
-    private void updateVersions() {
+    private JSONObject findVersion(String id) { for(JSONObject v:versions) if(id.equals(v.optString("id"))) return v; return null; }\n    private void updateVersions() {
         ArrayList<String> labels=new ArrayList<>();
         for(JSONObject v:versions) if(filter.equals(v.optString("type"))) labels.add(v.optString("id"));
         if(labels.isEmpty()) labels.add("No versions in this channel");
@@ -167,11 +181,17 @@ public class MainActivity extends Activity {
         say("Resolving "+id+" client metadata…");
         io.execute(() -> {
             try {
-                JSONObject meta=new JSONObject(get(v.getString("url")));
-                JSONObject downloads=meta.getJSONObject("downloads");
-                if(!downloads.has("client")) throw new Exception("This version has no client JAR in official metadata.");
-                JSONObject client=downloads.getJSONObject("client");
-                String url=client.getString("url"), sha=client.optString("sha1","");
+                String url, sha="";
+                if(v.optBoolean("direct")) {
+                    url=v.getString("url");
+                    say("Using Gist client JAR link for "+id+"…");
+                } else {
+                    JSONObject meta=new JSONObject(get(v.getString("url")));
+                    JSONObject downloads=meta.getJSONObject("downloads");
+                    if(!downloads.has("client")) throw new Exception("This version has no client JAR in official metadata.");
+                    JSONObject client=downloads.getJSONObject("client");
+                    url=client.getString("url"); sha=client.optString("sha1","");
+                }
                 File dir=new File(getExternalFilesDir(null),"versions/"+id); if(!dir.exists()&&!dir.mkdirs()) throw new IOException("Cannot create version directory");
                 File target=new File(dir,"client.jar"), temp=new File(dir,"client.jar.part");
                 HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection(); c.setConnectTimeout(20000); c.setReadTimeout(60000);
@@ -186,7 +206,7 @@ public class MainActivity extends Activity {
                 if(!sha.isEmpty()&&!sha.equalsIgnoreCase(sha1(temp))) { temp.delete(); throw new Exception("SHA-1 verification failed; file removed."); }
                 if(target.exists()) target.delete();
                 if(!temp.renameTo(target)) throw new IOException("Unable to finalize downloaded JAR");
-                say("Installed "+id+" client.jar ("+(done/1024)+" KB), SHA-1 verified.");
+                say("Installed "+id+" client.jar ("+(done/1024)+" KB)"+(sha.isEmpty()?", Gist source (no hash supplied)":", SHA-1 verified")+".");
                 runOnUiThread(() -> { progress.setProgress(100); refreshInstalled(); });
             } catch(Exception e) { say("Download failed: "+e.getMessage()); runOnUiThread(() -> progress.setVisibility(View.GONE)); }
         });
