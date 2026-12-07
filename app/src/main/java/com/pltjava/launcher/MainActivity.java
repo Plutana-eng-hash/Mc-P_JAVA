@@ -161,7 +161,8 @@ public class MainActivity extends Activity {
             } catch(Exception e) { say("Version list error: "+e.getMessage()); }
         });
     }
-    private JSONObject findVersion(String id) { for(JSONObject v:versions) if(id.equals(v.optString("id"))) return v; return null; }\n    private void updateVersions() {
+    private JSONObject findVersion(String id) { for(JSONObject v:versions) if(id.equals(v.optString("id"))) return v; return null; }
+    private void updateVersions() {
         ArrayList<String> labels=new ArrayList<>();
         for(JSONObject v:versions) if(filter.equals(v.optString("type"))) labels.add(v.optString("id"));
         if(labels.isEmpty()) labels.add("No versions in this channel");
