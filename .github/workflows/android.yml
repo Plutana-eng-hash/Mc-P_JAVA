@@ -165,8 +165,9 @@ jobs:
               raise SystemExit("Controller shortcut was not added to MainMenuFragment")
           menu_file.write_text(menu)
 
-          for layout_name in ("fragment_launcher.xml", "layout-land/fragment_launcher.xml"):
-              layout_file = root.parent.parent / "res" / layout_name
+          res_root = root.parents[3] / "res"
+          for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launcher.xml"):
+              layout_file = res_root / layout_name
               layout = layout_file.read_text()
               layout, removed = re.subn(r'\\s*<View\\s+android:id="@\\+id/social_divider".*?</com\\.kdt\\.mcgui\\.LauncherMenuButton>', '', layout, count=1, flags=re.S)
               if removed != 1:
@@ -192,7 +193,7 @@ jobs:
               layout_file.write_text(layout)
 
           # Black/white palette; preserve contrast in menus and status/navigation bars.
-          colors_file = root.parent.parent / "res/values/colors.xml"
+          colors_file = res_root / "values/colors.xml"
           colors = colors_file.read_text()
           for old, new in {
               "#9649b8": "#FFFFFF",
@@ -207,7 +208,7 @@ jobs:
 
           # Connected Bluetooth/USB controllers are supported by the existing mapper.
           # Enable the SDL passthrough backend by default; users can still switch it off.
-          pref_file = root.parent.parent / "res/xml/pref_control.xml"
+          pref_file = res_root / "xml/pref_control.xml"
           prefs = pref_file.read_text()
           prefs = prefs.replace('android:defaultValue="false"\\n            android:key="gamepadPassthruForced"',
                                 'android:defaultValue="true"\\n            android:key="gamepadPassthruForced"')
