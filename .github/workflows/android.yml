@@ -249,6 +249,57 @@ jobs:
                                         'DEFAULT_PREF.getBoolean("gamepadPassthruForced",true)')
           pref_java_file.write_text(pref_java)
 
+          # Automatically hide touch controls while a controller is active,
+          # then reveal them immediately when the player touches the screen.
+          surface_file = root / "MinecraftGLSurface.java"
+          surface = surface_file.read_text()
+          helper = """    private void setTouchControlsVisible(boolean visible) {
+                if (getParent() instanceof ControlLayout) {
+                    ((ControlLayout) getParent()).setControlVisible(visible);
+                }
+            }
+
+            """
+          if "private void setTouchControlsVisible(boolean visible)" not in surface:
+              marker = "    /** The event for keyboard/ gamepad button inputs */"
+              if marker not in surface:
+                  raise SystemExit("Could not find MinecraftGLSurface gamepad key handler")
+              surface = surface.replace(marker, helper + marker, 1)
+
+          # Touchscreen taps reveal the controls, including when they were hidden.
+          touch_marker = "        TouchControllerUtils.processTouchEvent(e, this);"
+          if surface.count(touch_marker) != 1:
+              raise SystemExit("Could not find MinecraftGLSurface touchscreen dispatch")
+          surface = surface.replace(
+              touch_marker,
+              """        if (e.getActionMasked() == MotionEvent.ACTION_DOWN &&
+                    e.getToolType(e.getActionIndex()) == MotionEvent.TOOL_TYPE_FINGER) {
+                setTouchControlsVisible(true);
+            }
+            TouchControllerUtils.processTouchEvent(e, this);""",
+              1
+          )
+
+          # Any real gamepad axis/button activity hides the on-screen controls.
+          generic_marker = "        if(Gamepad.isGamepadEvent(event)){\n            if(mGamepadHandler == null)"
+          if surface.count(generic_marker) != 1:
+              raise SystemExit("Could not find MinecraftGLSurface gamepad motion dispatch")
+          surface = surface.replace(
+              generic_marker,
+              "        if(Gamepad.isGamepadEvent(event)){\n            setTouchControlsVisible(false);\n            if(mGamepadHandler == null)",
+              1
+          )
+
+          key_marker = "        if(isGamepadEvent){\n            if(mGamepadHandler == null)"
+          if surface.count(key_marker) != 1:
+              raise SystemExit("Could not find MinecraftGLSurface gamepad key dispatch")
+          surface = surface.replace(
+              key_marker,
+              "        if(isGamepadEvent){\n            setTouchControlsVisible(false);\n            if(mGamepadHandler == null)",
+              1
+          )
+          surface_file.write_text(surface)
+
           PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
