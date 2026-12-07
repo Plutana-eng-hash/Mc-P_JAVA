@@ -342,21 +342,20 @@ jobs:
           # Avoid launching it again during an Android configuration change.
           game_activity_file = root / "MainActivity.java"
           game_activity = game_activity_file.read_text()
-          destroy_marker = """    protected void onDestroy() {
-                super.onDestroy();"""
-          if game_activity.count(destroy_marker) != 1:
-              raise SystemExit("Could not find MainActivity.onDestroy for launcher return")
-          game_activity = game_activity.replace(
-              destroy_marker,
+          game_activity, destroy_count = re.subn(
+              r"(?m)^    protected void onDestroy\(\) \{\n        super\.onDestroy\(\);",
               """    protected void onDestroy() {
-                if (isFinishing() && !isChangingConfigurations()) {
-                    Intent launcherIntent = new Intent(this, LauncherActivity.class);
-                    launcherIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                    startActivity(launcherIntent);
-                }
-                super.onDestroy();""",
-              1
+                  if (isFinishing() && !isChangingConfigurations()) {
+                      Intent launcherIntent = new Intent(this, LauncherActivity.class);
+                      launcherIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                      startActivity(launcherIntent);
+                  }
+                  super.onDestroy();""",
+              game_activity,
+              count=1
           )
+          if destroy_count != 1:
+              raise SystemExit("Could not patch MainActivity.onDestroy for launcher return")
           game_activity_file.write_text(game_activity)
 
           PY
