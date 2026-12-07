@@ -171,8 +171,8 @@ jobs:
           for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launcher.xml"):
               layout_file = res_root / layout_name
               layout = layout_file.read_text()
-              layout, removed_view = re.subn(r'\\s*<View\\s+android:id="@\\+id/social_divider".*?/>', '', layout, count=1, flags=re.S)
-              layout, removed_button = re.subn(r'\\s*<com\\.kdt\\.mcgui\\.LauncherMenuButton\\s+android:id="@\\+id/discord_button".*?/>', '', layout, count=1, flags=re.S)
+              layout, removed_view = re.subn(r'\s*<View\s+android:id="@\+id/social_divider".*?/>', '', layout, count=1, flags=re.S)
+              layout, removed_button = re.subn(r'\s*<com\.kdt\.mcgui\.LauncherMenuButton\s+android:id="@\+id/discord_button".*?/>', '', layout, count=1, flags=re.S)
               if removed_view != 1 or removed_button != 1:
                   raise SystemExit("Could not remove Discord divider/button from " + layout_name)
               layout = re.sub(r'android:layout_constraintEnd_toStartOf="@id/social_divider"', 'android:layout_constraintEnd_toEndOf="parent"', layout, count=1)
