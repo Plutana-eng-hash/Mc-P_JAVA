@@ -26,6 +26,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           root = Path("runtime-source/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch")
           select_file = root / "fragments/SelectAuthFragment.java"
@@ -41,16 +42,33 @@ jobs:
           select_file.write_text(select)
 
           local = local_file.read_text()
-          old_local_import = "import static net.kdt.pojavlaunch.Tools.hasOnlineProfile;\n"
-          old_local_guard = """        // This is overkill but meh
-                  if (!hasOnlineProfile()){
-                      Tools.swapFragment(requireActivity(), MainMenuFragment.class, MainMenuFragment.TAG, null);
-                  }
-          """
-          if old_local_import not in local or old_local_guard not in local:
-              raise SystemExit("Unexpected upstream LocalLoginFragment.java; refusing an unsafe patch")
-          local = local.replace(old_local_import, "").replace(old_local_guard, "")
+          old_local_import = "import static net.kdt.pojavlaunch.Tools.hasOnlineProfile;\\n"
+          if old_local_import not in local:
+              raise SystemExit("Unexpected upstream LocalLoginFragment.java import; refusing an unsafe patch")
+          local = local.replace(old_local_import, "")
+          local, local_count = re.subn(
+              r"(?m)^\\s*// This is overkill but meh\\n\\s*if \\(!hasOnlineProfile\\(\\)\\)\\{\\n\\s*Tools\\.swapFragment\\(requireActivity\\(\\), MainMenuFragment\\.class, MainMenuFragment\\.TAG, null\\);\\n\\s*\\}\\n",
+              "",
+              local,
+              count=1
+          )
+          if local_count != 1:
+              raise SystemExit("Could not remove Local Login online-account redirect")
           local_file.write_text(local)
+
+          # Mojang version manifests, game JARs, libraries and assets are public downloads.
+          # Do not require a Microsoft account for these downloads.
+          launcher_file = root / "LauncherActivity.java"
+          launcher = launcher_file.read_text()
+          launcher, download_gate_count = re.subn(
+              r"(?m)^\\s*if \\(mAccountSpinner\\.getSelectedAccount\\(\\)\\.isLocal\\(\\) \\|\\| !isOnline\\(this\\)\\)\\{\\n\\s*Tools\\.dialogOnUiThread\\(this, R\\.string\\.global_error, R\\.string\\.mc_download_failed\\);\\n\\s*return false;\\n\\s*\\}\\n",
+              "",
+              launcher,
+              count=1
+          )
+          if download_gate_count != 1:
+              raise SystemExit("Could not locate the offline-account Minecraft JAR download restriction")
+          launcher_file.write_text(launcher)
           PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
