@@ -21,11 +21,13 @@ jobs:
           path: runtime-source
           submodules: recursive
           fetch-depth: 1
-      - name: Set up JDK 21
+      - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: |
+            8
+            21
       - name: Configure Plt-JAVA branding and application identity
         shell: bash
         run: |
@@ -51,6 +53,8 @@ jobs:
           PY
       - name: Build full launcher with bundled Android Java/LWJGL runtime
         working-directory: runtime-source
+        env:
+          ORG_GRADLE_JAVA_INSTALLATIONS_PATHS: ${{ env.JAVA_HOME_8_X64 }}
         run: ./gradlew --no-daemon :app_pojavlauncher:assembleDebug
       - name: Stage Plt-JAVA APK
         run: |
