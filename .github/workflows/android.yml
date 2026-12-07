@@ -198,14 +198,14 @@ jobs:
                   raise SystemExit("Could not remove Discord divider/button from " + layout_name)
               layout = re.sub(r'app:layout_constraintEnd_toStartOf="@id/social_divider"', 'app:layout_constraintEnd_toEndOf="parent"', layout, count=1)
               layout = re.sub(r'app:layout_constraintStart_toEndOf="@id/social_divider"', 'app:layout_constraintStart_toStartOf="parent"', layout, count=1)
+              layout, removed_wiki = re.subn(r'\s*<com\.kdt\.mcgui\.LauncherMenuButton\s+android:id="@\+id/news_button".*?/>', '', layout, count=1, flags=re.S)
+              if removed_wiki != 1:
+                  raise SystemExit("Could not remove Wiki/news button from " + layout_name)
               custom_id = 'android:id="@+id/custom_control_button"'
               custom_pos = layout.find(custom_id)
               if custom_pos < 0:
                   raise SystemExit("Could not find custom controls button in " + layout_name)
               insert_pos = layout.rfind("<com.kdt.mcgui.LauncherMenuButton", 0, custom_pos)
-              layout, removed_wiki = re.subn(r'\s*<com\.kdt\.mcgui\.LauncherMenuButton\s+android:id="@\+id/news_button".*?/>', '', layout, count=1, flags=re.S)
-              if removed_wiki != 1:
-                  raise SystemExit("Could not remove Wiki/news button from " + layout_name)
               controller = '''<com.kdt.mcgui.LauncherMenuButton
                   android:id="@+id/controller_button"
                   style="@style/LauncherMenuButton.Universal"
