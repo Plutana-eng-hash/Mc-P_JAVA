@@ -175,7 +175,7 @@ jobs:
               raise SystemExit("Could not remove the Discord button Java declaration/listener")
           menu, wiki_decl_count = re.subn(r"(?m)^\s*Button mNewsButton = view\.findViewById\(R\.id\.news_button\);\s*\n", "", menu, count=1)
           menu, wiki_click_count = re.subn(r"(?m)^\s*mNewsButton\.setOnClickListener\(.*?\);\s*\n", "", menu, count=1)
-          menu, wiki_long_count = re.subn(r"(?m)^\s*mNewsButton\.setOnLongClickListener\(.*?\);\s*\n", "", menu, count=1, flags=re.S)
+          menu, wiki_long_count = re.subn(r"(?s)\s*mNewsButton\.setOnLongClickListener\(\(v\)->\{.*?return true;\s*\}\);\s*\n", "", menu, count=1)
           if wiki_decl_count != 1 or wiki_click_count != 1 or wiki_long_count != 1:
               raise SystemExit("Could not remove Wiki/news button Java handlers")
           menu = menu.replace('        Button mCustomControlButton = view.findViewById(R.id.custom_control_button);',
@@ -337,6 +337,27 @@ jobs:
               1
           )
           surface_file.write_text(surface)
+
+          # Return to the launcher after Minecraft exits normally.
+          # Avoid launching it again during an Android configuration change.
+          game_activity_file = root.parent / "MainActivity.java"
+          game_activity = game_activity_file.read_text()
+          destroy_marker = """    protected void onDestroy() {
+                super.onDestroy();"""
+          if game_activity.count(destroy_marker) != 1:
+              raise SystemExit("Could not find MainActivity.onDestroy for launcher return")
+          game_activity = game_activity.replace(
+              destroy_marker,
+              """    protected void onDestroy() {
+                if (isFinishing() && !isChangingConfigurations()) {
+                    Intent launcherIntent = new Intent(this, LauncherActivity.class);
+                    launcherIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    startActivity(launcherIntent);
+                }
+                super.onDestroy();""",
+              1
+          )
+          game_activity_file.write_text(game_activity)
 
           PY
       - name: Set up JDK 8 and 21
