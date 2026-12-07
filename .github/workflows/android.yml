@@ -137,7 +137,7 @@ jobs:
           tools_file = root / "Tools.java"
           tools = tools_file.read_text()
           old_pick = """        Runtime runtime = MultiRTUtils.forceReread(Tools.pickRuntime(minecraftProfile, versionJavaRequirement));
-                  JMinecraftVersionList.Version versionInfo = Tools.getVersionInfo(versionId);"""
+          JMinecraftVersionList.Version versionInfo = Tools.getVersionInfo(versionId);"""
           new_pick = """        JMinecraftVersionList.Version versionInfo = Tools.getVersionInfo(versionId);
                   if (!NewJREUtil.installNewJreIfNeeded(activity, versionInfo)) return;
                   LauncherProfiles.load();
@@ -145,7 +145,7 @@ jobs:
                   Runtime runtime = MultiRTUtils.forceReread(Tools.pickRuntime(minecraftProfile, versionJavaRequirement));"""
           if old_pick not in tools:
               raise SystemExit("Could not locate runtime selection in Tools.launchMinecraft")
-                    tools_file.write_text(tools.replace(old_pick, new_pick, 1))
+          tools_file.write_text(tools.replace(old_pick, new_pick, 1))
           PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
