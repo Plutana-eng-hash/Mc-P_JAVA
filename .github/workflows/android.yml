@@ -125,12 +125,10 @@ jobs:
           # Forge, Fabric, NeoForge, Quilt, OptiFine, modpacks and BTA.
           profile_type_file = root / "fragments/ProfileTypeSelectFragment.java"
           profile_type = profile_type_file.read_text()
-          profile_type = profile_type.replace(
-              "import static net.kdt.pojavlaunch.Tools.hasNoOnlineProfileDialog;\\n",
-              ""
-          ).replace(
-              "import static net.kdt.pojavlaunch.Tools.hasOnlineProfile;\\n",
-              ""
+          profile_type = re.sub(
+              r"(?m)^import static net\\.kdt\\.pojavlaunch\\.Tools\\.(?:hasNoOnlineProfileDialog|hasOnlineProfile);\\n",
+              "",
+              profile_type
           )
           old_try_install = """    private void tryInstall(Class<? extends Fragment> fragmentClass, String tag){
                   if(!hasOnlineProfile()){
@@ -150,15 +148,14 @@ jobs:
           # LWJGL3ify's client JAR is a public game file. Let the standard
           # MinecraftDownloader fetch it for Local Accounts instead of blocking launch.
           launcher = launcher_file.read_text()
-          old_lwjgl3ify_gate = """                if (!lwjgl3ifyClientJar.exists()){
-                              if (mAccountSpinner.getSelectedAccount().isLocal() || !isOnline(this)){
-                                  Tools.dialogOnUiThread(this, R.string.global_error, R.string.mc_download_failed);
-                                  return false;
-                              }
-                          }"""
-          if old_lwjgl3ify_gate not in launcher:
-              raise SystemExit("Could not locate LWJGL3ify Local Account download restriction")
-          launcher = launcher.replace(old_lwjgl3ify_gate, "", 1)
+          launcher, lwjgl3ify_gate_count = re.subn(
+              r"(?s)\\s*if \\(!lwjgl3ifyClientJar\\.exists\\(\\)\\)\\s*\\{\\s*if \\(mAccountSpinner\\.getSelectedAccount\\(\\)\\.isLocal\\(\\) \\|\\| !isOnline\\(this\\)\\)\\s*\\{\\s*Tools\\.dialogOnUiThread\\(this, R\\.string\\.global_error, R\\.string\\.mc_download_failed\\);\\s*return false;\\s*\\}\\s*\\}",
+              "",
+              launcher,
+              count=1
+          )
+          if lwjgl3ify_gate_count != 1:
+              raise SystemExit("Could not remove LWJGL3ify Local Account download restriction")
           launcher_file.write_text(launcher)
 
           # Install a compatible Android Java runtime before launch. The upstream
