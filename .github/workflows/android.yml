@@ -42,12 +42,12 @@ jobs:
           select_file.write_text(select)
 
           local = local_file.read_text()
-          old_local_import = "import static net.kdt.pojavlaunch.Tools.hasOnlineProfile;\\n"
+          old_local_import = "import static net.kdt.pojavlaunch.Tools.hasOnlineProfile;\n"
           if old_local_import not in local:
               raise SystemExit("Unexpected upstream LocalLoginFragment.java import; refusing an unsafe patch")
           local = local.replace(old_local_import, "")
           local, local_count = re.subn(
-              r"(?m)^\\s*// This is overkill but meh\\n\\s*if \\(!hasOnlineProfile\\(\\)\\)\\{\\n\\s*Tools\\.swapFragment\\(requireActivity\\(\\), MainMenuFragment\\.class, MainMenuFragment\\.TAG, null\\);\\n\\s*\\}\\n",
+              r"(?m)^\s*// This is overkill but meh\n\s*if \(!hasOnlineProfile\(\)\)\{\n\s*Tools\.swapFragment\(requireActivity\(\), MainMenuFragment\.class, MainMenuFragment\.TAG, null\);\n\s*\}\n",
               "",
               local,
               count=1
@@ -61,7 +61,7 @@ jobs:
           launcher_file = root / "LauncherActivity.java"
           launcher = launcher_file.read_text()
           launcher, download_gate_count = re.subn(
-              r"(?m)^\\s*if \\(mAccountSpinner\\.getSelectedAccount\\(\\)\\.isLocal\\(\\) \\|\\| !isOnline\\(this\\)\\)\\{\\n\\s*Tools\\.dialogOnUiThread\\(this, R\\.string\\.global_error, R\\.string\\.mc_download_failed\\);\\n\\s*return false;\\n\\s*\\}\\n",
+              r"(?m)^\s*if \(mAccountSpinner\.getSelectedAccount\(\)\.isLocal\(\) \|\| !isOnline\(this\)\)\{\n\s*Tools\.dialogOnUiThread\(this, R\.string\.global_error, R\.string\.mc_download_failed\);\n\s*return false;\n\s*\}\n",
               "",
               launcher,
               count=1
