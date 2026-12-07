@@ -340,7 +340,7 @@ jobs:
 
           # Return to the launcher after Minecraft exits normally.
           # Avoid launching it again during an Android configuration change.
-          game_activity_file = root.parent / "MainActivity.java"
+          game_activity_file = root / "MainActivity.java"
           game_activity = game_activity_file.read_text()
           destroy_marker = """    protected void onDestroy() {
                 super.onDestroy();"""
