@@ -73,7 +73,7 @@ jobs:
           # Local accounts may use the JAR installer; it does not authenticate with Microsoft.
           menu_file = root / "fragments/MainMenuFragment.java"
           menu = menu_file.read_text()
-          menu = menu.replace("import static net.kdt.pojavlaunch.Tools.hasOnlineProfile;\n", "")
+          # Keep hasOnlineProfile import: other menu actions still use it.
           old_jar_gate = """        if (hasOnlineProfile()) {
                       mInstallJarButton.setOnClickListener(v -> runInstallerWithConfirmation(false));
                       mInstallJarButton.setOnLongClickListener(v -> {
