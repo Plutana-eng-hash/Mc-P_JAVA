@@ -177,7 +177,7 @@ jobs:
           tools_file.write_text(tools)
 
           # A clean monochrome launcher palette: black surfaces, white text and controls.
-          colors_file = root.parents[1] / "res/values/colors.xml"
+          colors_file = root.parents[3] / "res/values/colors.xml"
           colors = colors_file.read_text()
           color_replacements = {
               "#9649b8": "#F2F2F2",
@@ -191,7 +191,7 @@ jobs:
               colors = colors.replace(old, new)
           colors_file.write_text(colors)
 
-          styles_file = root.parents[1] / "res/values/styles.xml"
+          styles_file = root.parents[3] / "res/values/styles.xml"
           styles = styles_file.read_text()
           styles = styles.replace(
               '<style name="LauncherMenuButton" parent="Widget.AppCompat.Button">\n        <item name="android:background">?android:attr/selectableItemBackground</item>\n    </style>',
