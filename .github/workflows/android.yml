@@ -173,6 +173,11 @@ jobs:
           menu, discord_click_count = re.subn(r"(?m)^\s*mDiscordButton\.setOnClickListener\(.*?\);\s*\n", "", menu, count=1)
           if discord_decl_count != 1 or discord_click_count != 1:
               raise SystemExit("Could not remove the Discord button Java declaration/listener")
+          menu, wiki_decl_count = re.subn(r"(?m)^\s*Button mNewsButton = view\.findViewById\(R\.id\.news_button\);\s*\n", "", menu, count=1)
+          menu, wiki_click_count = re.subn(r"(?m)^\s*mNewsButton\.setOnClickListener\(.*?\);\s*\n", "", menu, count=1)
+          menu, wiki_long_count = re.subn(r"(?m)^\s*mNewsButton\.setOnLongClickListener\(.*?\);\s*\n", "", menu, count=1, flags=re.S)
+          if wiki_decl_count != 1 or wiki_click_count != 1 or wiki_long_count != 1:
+              raise SystemExit("Could not remove Wiki/news button Java handlers")
           menu = menu.replace('        Button mCustomControlButton = view.findViewById(R.id.custom_control_button);',
                               '        Button mControllerButton = view.findViewById(R.id.controller_button);\n        Button mCustomControlButton = view.findViewById(R.id.custom_control_button);')
           menu = menu.replace('        mCustomControlButton.setOnClickListener(v -> startActivity(new Intent(requireContext(), CustomControlsActivity.class)));',
@@ -198,13 +203,16 @@ jobs:
               if custom_pos < 0:
                   raise SystemExit("Could not find custom controls button in " + layout_name)
               insert_pos = layout.rfind("<com.kdt.mcgui.LauncherMenuButton", 0, custom_pos)
+              layout, removed_wiki = re.subn(r'\s*<com\.kdt\.mcgui\.LauncherMenuButton\s+android:id="@\+id/news_button".*?/>', '', layout, count=1, flags=re.S)
+              if removed_wiki != 1:
+                  raise SystemExit("Could not remove Wiki/news button from " + layout_name)
               controller = '''<com.kdt.mcgui.LauncherMenuButton
                   android:id="@+id/controller_button"
                   style="@style/LauncherMenuButton.Universal"
                   android:layout_width="match_parent"
                   android:drawableStart="@drawable/ic_menu_custom_controls"
                   android:text="Controller mapping"
-                  app:layout_constraintTop_toBottomOf="@id/news_button" />
+                  app:layout_constraintTop_toTopOf="parent" />
 
               '''
               layout = layout[:insert_pos] + controller + layout[insert_pos:]
@@ -249,11 +257,41 @@ jobs:
                                         'DEFAULT_PREF.getBoolean("gamepadPassthruForced",true)')
           pref_java_file.write_text(pref_java)
 
+          # Add a user-facing preference for automatic controller/touch switching.
+          control_prefs_file = res_root / "xml/pref_control.xml"
+          control_prefs = control_prefs_file.read_text()
+          controller_category = '    <PreferenceCategory\n        android:title="@string/preference_category_controller_settings"'
+          if control_prefs.count(controller_category) != 1:
+              raise SystemExit("Could not find controller settings category")
+          auto_hide_setting = '''    <PreferenceCategory
+                  android:title="Controller and touchscreen">
+                  <androidx.preference.SwitchPreferenceCompat
+                      android:key="autoHideTouchControls"
+                      android:defaultValue="true"
+                      android:title="Auto-hide touch controls"
+                      android:summary="Hide on-screen buttons while using a game controller. Touch the screen to show them again." />
+              </PreferenceCategory>
+
+              '''
+          control_prefs = control_prefs.replace(controller_category, auto_hide_setting + controller_category, 1)
+          control_prefs_file.write_text(control_prefs)
+
+          # Improve settings-page grouping with consistent category icons.
+          for pref_name, drawable in (("pref_video.xml", "ic_setting_video"),
+                                      ("pref_java.xml", "ic_setting_java_runtime"),
+                                      ("pref_misc.xml", "ic_setting_misc"),
+                                      ("pref_experimental.xml", "ic_setting_engine")):
+              pref_path = res_root / "xml" / pref_name
+              pref_text = pref_path.read_text()
+              pref_text = pref_text.replace('<PreferenceCategory android:title=', '<PreferenceCategory android:icon="@drawable/' + drawable + '" android:title=', 1)
+              pref_path.write_text(pref_text)
+
           # Automatically hide touch controls while a controller is active,
           # then reveal them immediately when the player touches the screen.
           surface_file = root / "MinecraftGLSurface.java"
           surface = surface_file.read_text()
           helper = """    private void setTouchControlsVisible(boolean visible) {
+                if (!visible && !LauncherPreferences.DEFAULT_PREF.getBoolean("autoHideTouchControls", true)) return;
                 if (getParent() instanceof ControlLayout) {
                     ((ControlLayout) getParent()).setControlVisible(visible);
                 }
