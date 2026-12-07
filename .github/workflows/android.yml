@@ -377,10 +377,10 @@ jobs:
               raise SystemExit("Could not locate HotbarView selected slot state")
           hotbar = hotbar.replace(
               hotbar_field_marker,
-              hotbar_field_marker + "\\n    private int mActivePointerId = MotionEvent.INVALID_POINTER_ID;",
+              hotbar_field_marker + "\n    private int mActivePointerId = MotionEvent.INVALID_POINTER_ID;",
               1
           )
-          touch_start = "    @SuppressWarnings(\"ClickableViewAccessibility\") // performClick does not report coordinates.\\n    @Override\\n    public boolean onTouchEvent(MotionEvent event) {"
+          touch_start = "    @SuppressWarnings(\"ClickableViewAccessibility\") // performClick does not report coordinates.\n    @Override\n    public boolean onTouchEvent(MotionEvent event) {"
           touch_end = "    private boolean isLastEventInGesture(int actionMasked) {"
           if hotbar.count(touch_start) != 1 or hotbar.count(touch_end) != 1:
               raise SystemExit("Could not locate HotbarView touch handler")
