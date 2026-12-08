@@ -85,7 +85,7 @@ jobs:
           )
           menu = menu.replace(
               "import androidx.fragment.app.Fragment;",
-              "import androidx.fragment.app.Fragment;\nimport androidx.constraintlayout.widget.ConstraintLayout;"
+              "import androidx.fragment.app.Fragment;\nimport androidx.constraintlayout.widget.ConstraintLayout;\\nimport net.kdt.pojavlaunch.SnowfallView;"
           )
           if "new SnowfallView" not in menu:
               menu = menu.replace("        Button mNewsButton = view.findViewById(R.id.news_button);", """        if (view instanceof ConstraintLayout) {
