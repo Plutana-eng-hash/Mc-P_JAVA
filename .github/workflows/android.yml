@@ -1468,8 +1468,9 @@ jobs:
               video_prefs = video_prefs.replace(end, fps_prefs + end, 1)
           video_prefs_file.write_text(video_prefs)
 
-          arrays_file = res_root / "values/arrays.xml"
-          arrays = arrays_file.read_text()
+          arrays_file = res_root / "values/plt_fps_arrays.xml"
+          arrays_file.parent.mkdir(parents=True, exist_ok=True)
+          arrays = arrays_file.read_text() if arrays_file.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
           if "plt_fps_color_names" not in arrays:
               insert = """    <string-array name="plt_fps_color_names">
                   <item>White</item><item>Green</item><item>Cyan</item><item>Yellow</item><item>Red</item><item>Orange</item>
@@ -1478,7 +1479,7 @@ jobs:
                   <item>#FFFFFF</item><item>#00FF66</item><item>#00D9FF</item><item>#FFFF00</item><item>#FF5555</item><item>#FF8C00</item>
               </string-array>
           """
-              arrays = arrays.replace("</resources>", insert + "\n</resources>", 1)
+              arrays = arrays.replace("</resources>", insert + "\\n</resources>", 1)
           arrays_file.write_text(arrays)
 
           PY
