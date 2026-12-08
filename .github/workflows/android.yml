@@ -1412,21 +1412,20 @@ jobs:
           if marker not in main: raise SystemExit("Could not locate MainActivity view binding for FPS overlay")
           if "plt_fps_enabled" not in main:
               main = main.replace(marker, setup, 1)
-          frame_method = """
-              public void onMinecraftFrameRendered() {
+          frame_method = """    public void onMinecraftFrameRendered() {
                   if (pltFpsView != null) pltFpsFrames++;
               }
 
-              @Override
-              protected void onDestroy() {
-                  pltFpsHandler.removeCallbacks(pltFpsTicker);
           """
-          old_destroy = """    @Override
-              protected void onDestroy() {
-                  super.onDestroy();"""
-          if "onMinecraftFrameRendered()" not in main:
-              if old_destroy not in main: raise SystemExit("Could not locate MainActivity.onDestroy for FPS cleanup")
-              main = main.replace(old_destroy, frame_method + "        super.onDestroy();", 1)
+          if "public void onMinecraftFrameRendered()" not in main:
+              main, frame_method_count = re.subn(
+                  r"(?m)^    @Override\\n    protected void onDestroy\\(\\) \\{",
+                  frame_method + "    @Override\\n    protected void onDestroy() {",
+                  main,
+                  count=1
+              )
+              if frame_method_count != 1:
+                  raise SystemExit("Could not insert FPS frame callback into MainActivity")
           main_file.write_text(main)
 
           surface_file = root / "MinecraftGLSurface.java"
