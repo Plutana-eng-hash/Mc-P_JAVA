@@ -916,7 +916,7 @@ jobs:
           mapper_file.write_text(mapper)
 
           # Connected-device card above the mapping editor.
-          mapper_layout_file = root / "res/layout/fragment_controller_remapper.xml"
+          mapper_layout_file = root.parents[3] / "res/layout/fragment_controller_remapper.xml"
           mapper_layout = mapper_layout_file.read_text()
           if "controller_device_status" not in mapper_layout:
               status_view = """    <TextView
