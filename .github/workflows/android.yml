@@ -1400,6 +1400,7 @@ jobs:
                       c.drawCircle(x[i]*w,y[i]*h,r[i],p);
                   }
               }
+          }
           """)
           menu_file = root / "fragments/MainMenuFragment.java"
           menu = menu_file.read_text()
