@@ -1580,9 +1580,7 @@ jobs:
           if marker not in main: raise SystemExit("Could not locate MainActivity view binding for FPS overlay")
           if "plt_fps_enabled" not in main:
               main = main.replace(marker, setup, 1)
-          # Re-resolve the target after all optional overlay edits to keep this patch self-contained.
-          main_file = root / "MainActivity.java"
-          main_file.write_text(main)
+          (root / "MainActivity.java").write_text(main)
 
           video_prefs_file = res_root / "xml/pref_video.xml"
           video_prefs = video_prefs_file.read_text()
