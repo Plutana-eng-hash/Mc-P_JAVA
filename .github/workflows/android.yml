@@ -1418,14 +1418,10 @@ jobs:
 
           """
           if "public void onMinecraftFrameRendered()" not in main:
-              main, frame_method_count = re.subn(
-                  r"(?m)^    @Override\\n    protected void onDestroy\\(\\) \\{",
-                  frame_method + "    @Override\\n    protected void onDestroy() {",
-                  main,
-                  count=1
-              )
-              if frame_method_count != 1:
-                  raise SystemExit("Could not insert FPS frame callback into MainActivity")
+              class_end = main.rfind("}")
+              if class_end < 0:
+                  raise SystemExit("Could not locate end of MainActivity class for FPS callback")
+              main = main[:class_end] + frame_method + main[class_end:]
           main_file.write_text(main)
 
           surface_file = root / "MinecraftGLSurface.java"
