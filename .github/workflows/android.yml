@@ -804,6 +804,165 @@ jobs:
               raise SystemExit("Could not merge DirectGamepad trigger event streams")
           direct_file.write_text(direct)
 
+          # Controller identification for the remapper and hot-plug updates.
+          mapper_file = root / "fragments/GamepadMapperFragment.java"
+          mapper = mapper_file.read_text()
+          mapper = mapper.replace("import android.app.Activity;", "import android.app.Activity;\nimport android.content.Context;\nimport android.hardware.input.InputManager;")
+          mapper = mapper.replace("import android.widget.Spinner;", "import android.widget.Spinner;\nimport android.widget.TextView;")
+          mapper = mapper.replace(
+              "public class GamepadMapperFragment extends Fragment implements\n        View.OnKeyListener, View.OnGenericMotionListener, AdapterView.OnItemSelectedListener {",
+              """public class GamepadMapperFragment extends Fragment implements
+                  View.OnKeyListener, View.OnGenericMotionListener, AdapterView.OnItemSelectedListener,
+                  InputManager.InputDeviceListener {
+                  private TextView mControllerStatus;
+                  private InputManager mInputDeviceManager;
+                  private int mActiveControllerId = -1;"""
+          )
+          mapper = mapper.replace(
+              "        RecyclerView buttonRecyclerView = view.findViewById(R.id.gamepad_remapper_recycler);",
+              """        mControllerStatus = view.findViewById(R.id.controller_device_status);
+                  mInputDeviceManager = (InputManager) requireContext().getSystemService(Context.INPUT_SERVICE);
+                  refreshControllerStatus();
+                  RecyclerView buttonRecyclerView = view.findViewById(R.id.gamepad_remapper_recycler);"""
+          )
+          mapper = mapper.replace(
+              "    private void createGamepad(View mainView, InputDevice inputDevice) {",
+              """    @Override
+              public void onResume() {
+                  super.onResume();
+                  if (mInputDeviceManager != null) {
+                      mInputDeviceManager.registerInputDeviceListener(this, new Handler(Looper.getMainLooper()));
+                      refreshControllerStatus();
+                  }
+              }
+
+              @Override
+              public void onPause() {
+                  if (mInputDeviceManager != null) mInputDeviceManager.unregisterInputDeviceListener(this);
+                  super.onPause();
+              }
+
+              @Override
+              public void onInputDeviceAdded(int deviceId) { refreshControllerStatus(); }
+
+              @Override
+              public void onInputDeviceChanged(int deviceId) { refreshControllerStatus(); }
+
+              @Override
+              public void onInputDeviceRemoved(int deviceId) {
+                  if (mActiveControllerId == deviceId) mActiveControllerId = -1;
+                  refreshControllerStatus();
+              }
+
+              private boolean isController(InputDevice device) {
+                  if (device == null) return false;
+                  int sources = device.getSources();
+                  return (sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                      || (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+              }
+
+              private String controllerFamily(InputDevice device) {
+                  String name = device.getName() == null ? "Controller" : device.getName();
+                  String lower = name.toLowerCase(java.util.Locale.ROOT);
+                  if (lower.contains("xbox") || lower.contains("x-box") || lower.contains("microsoft")) return "Xbox";
+                  if (lower.contains("playstation") || lower.contains("dualshock") || lower.contains("dualsense") || lower.contains("sony")) return "PlayStation";
+                  if (lower.contains("nintendo") || lower.contains("switch") || lower.contains("joy-con") || lower.contains("pro controller")) return "Nintendo";
+                  return "Generic / third-party";
+              }
+
+              private void showActiveController(InputDevice device) {
+                  if (device == null || !isController(device)) return;
+                  mActiveControllerId = device.getId();
+                  if (mControllerStatus != null) {
+                      mControllerStatus.setText("CONNECTED  •  " + controllerFamily(device) + " controller\\n" +
+                          device.getName() + "  •  ID " + device.getId() +
+                          "  •  Vendor " + device.getVendorId() + " / Product " + device.getProductId() +
+                          "\\nCustomize any button below. Mappings are saved automatically.");
+                  }
+              }
+
+              private void refreshControllerStatus() {
+                  if (mControllerStatus == null || mInputDeviceManager == null) return;
+                  if (mActiveControllerId != -1) {
+                      InputDevice active = InputDevice.getDevice(mActiveControllerId);
+                      if (active != null && isController(active)) {
+                          showActiveController(active);
+                          return;
+                      }
+                      mActiveControllerId = -1;
+                  }
+                  for (int id : mInputDeviceManager.getInputDeviceIds()) {
+                      InputDevice device = InputDevice.getDevice(id);
+                      if (isController(device)) {
+                          showActiveController(device);
+                          return;
+                      }
+                  }
+                  mControllerStatus.setText("NO CONTROLLER DETECTED\\nConnect a Bluetooth or USB controller. This editor detects it automatically.");
+              }
+
+              private void createGamepad(View mainView, InputDevice inputDevice) {"""
+          )
+          mapper = mapper.replace(
+              "        if(!Gamepad.isGamepadEvent(keyEvent) || mainView == null) return false;",
+              "        if(!Gamepad.isGamepadEvent(keyEvent) || mainView == null) return false;\n        showActiveController(keyEvent.getDevice());"
+          )
+          mapper = mapper.replace(
+              "        if(!Gamepad.isGamepadEvent(motionEvent) || mainView == null) return false;",
+              "        if(!Gamepad.isGamepadEvent(motionEvent) || mainView == null) return false;\n        showActiveController(motionEvent.getDevice());"
+          )
+          if "controller_device_status" not in mapper or "InputDeviceListener" not in mapper:
+              raise SystemExit("Controller detection editor patch did not apply")
+          mapper_file.write_text(mapper)
+
+          # Connected-device card above the mapping editor.
+          mapper_layout_file = root / "res/layout/fragment_controller_remapper.xml"
+          mapper_layout = mapper_layout_file.read_text()
+          if "controller_device_status" not in mapper_layout:
+              status_view = """    <TextView
+                  android:id="@+id/controller_device_status"
+                  android:layout_width="0dp"
+                  android:layout_height="wrap_content"
+                  android:layout_marginStart="16dp"
+                  android:layout_marginEnd="16dp"
+                  android:layout_marginTop="10dp"
+                  android:padding="12dp"
+                  android:background="?android:attr/selectableItemBackground"
+                  android:text="NO CONTROLLER DETECTED"
+                  android:textColor="?android:attr/textColorPrimary"
+                  android:textSize="13sp"
+                  app:layout_constraintTop_toTopOf="parent"
+                  app:layout_constraintStart_toStartOf="parent"
+                  app:layout_constraintEnd_toEndOf="parent" />
+
+          """
+              marker = "    <LinearLayout\n        android:layout_width=\"wrap_content\""
+              if mapper_layout.count(marker) != 1:
+                  raise SystemExit("Could not locate controller editor header")
+              mapper_layout = mapper_layout.replace(marker, status_view + marker, 1)
+              mapper_layout = mapper_layout.replace(
+                  "app:layout_constraintTop_toTopOf=\"parent\">\n\n        <TextView",
+                  "app:layout_constraintTop_toBottomOf=\"@id/controller_device_status\">\n\n        <TextView", 1
+              )
+          mapper_layout_file.write_text(mapper_layout)
+
+          # Right-stick axis fallback for pads exposing RX/RY instead of Z/RZ.
+          gamepad_file = root / "customcontrols/gamepad/Gamepad.java"
+          gamepad = gamepad_file.read_text()
+          old_axis = "        mRightJoystick = new GamepadJoystick(AXIS_Z, AXIS_RZ, inputDevice);"
+          new_axis = """        boolean hasRxRy = inputDevice != null
+                  && inputDevice.getMotionRange(MotionEvent.AXIS_RX, InputDevice.SOURCE_JOYSTICK) != null
+                  && inputDevice.getMotionRange(MotionEvent.AXIS_RY, InputDevice.SOURCE_JOYSTICK) != null;
+              mRightJoystick = new GamepadJoystick(
+                  hasRxRy ? MotionEvent.AXIS_RX : AXIS_Z,
+                  hasRxRy ? MotionEvent.AXIS_RY : AXIS_RZ,
+                  inputDevice);"""
+          if old_axis not in gamepad and "boolean hasRxRy" not in gamepad:
+              raise SystemExit("Could not locate right-stick axis selection")
+          if old_axis in gamepad:
+              gamepad = gamepad.replace(old_axis, new_axis, 1)
+          gamepad_file.write_text(gamepad)
+
           # Return to the launcher after Minecraft exits normally.
           # Avoid launching it again during an Android configuration change.
           game_activity_file = root / "MainActivity.java"
