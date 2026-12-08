@@ -1337,7 +1337,7 @@ jobs:
                   android:textSize="19sp"
                   app:layout_constraintBottom_toBottomOf="parent"/>
           </androidx.constraintlayout.widget.ConstraintLayout>
-          """))
+          """)
           # Dark rounded cards used by launcher shortcuts and version picker.
           card_drawable = res_root / "drawable/plt_dark_card.xml"
           card_drawable.write_text("""<?xml version="1.0" encoding="utf-8"?>
