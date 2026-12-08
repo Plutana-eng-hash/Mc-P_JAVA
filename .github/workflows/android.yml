@@ -1435,8 +1435,8 @@ jobs:
               )
           if "onMinecraftFrameRendered" not in surface:
               surface, frame_hook_count = re.subn(
-                  r"(?s)(public void onSurfaceTextureUpdated\\(@NonNull SurfaceTexture surface\\) \\{).*?(\\n\\s*\\})",
-                  r"\\1\\n                    ((MainActivity) getContext()).onMinecraftFrameRendered();\\2",
+                  r"(?s)(public void onSurfaceTextureUpdated\(@NonNull SurfaceTexture surface\) \{).*?(\n\s*\})",
+                  r"\1\n                    ((MainActivity) getContext()).onMinecraftFrameRendered();\2",
                   surface,
                   count=1
               )
