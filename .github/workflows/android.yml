@@ -26,6 +26,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          from urllib.request import urlretrieve
           import re
 
           root = Path("runtime-source/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch")
@@ -240,6 +241,17 @@ jobs:
           menu_file.write_text(menu)
 
           res_root = root.parents[3] / "res"
+          # Dark, monochrome Minecraft snowy-taiga background with a strong
+          # black scrim so labels remain legible on small phone screens.
+          bg_dir = res_root / "drawable-nodpi"
+          bg_dir.mkdir(parents=True, exist_ok=True)
+          urlretrieve("https://images6.alphacoders.com/126/1268150.png", bg_dir / "plt_minecraft_bg.png")
+          (res_root / "drawable/plt_minecraft_background.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item><bitmap android:src="@drawable/plt_minecraft_bg" android:gravity="fill"/></item>
+              <item><shape android:shape="rectangle"><solid android:color="#C9000000"/></shape></item>
+          </layer-list>
+          """)
           for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launcher.xml"):
               layout_file = res_root / layout_name
               layout = layout_file.read_text()
@@ -1067,7 +1079,7 @@ jobs:
               android:id="@+id/fragment_menu_main"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
-              android:background="#080A0D">
+              android:background="@drawable/plt_minecraft_background">
               <ScrollView
                   android:id="@+id/plt_home_scroll"
                   android:layout_width="0dp"
@@ -1158,52 +1170,75 @@ jobs:
                           android:id="@+id/custom_control_button"
                           style="@style/LauncherMenuButton.Universal"
                           android:layout_width="0dp"
-                          android:layout_height="112dp"
-                          android:layout_marginTop="26dp"
-                          android:layout_marginEnd="7dp"
-                          android:background="@drawable/plt_dark_card"
+                          android:layout_height="58dp"
+                          android:layout_marginTop="20dp"
+                          android:background="@android:color/transparent"
                           android:drawableStart="@android:drawable/ic_menu_view"
-                          android:drawableTint="#F2F4F7"
-                          android:drawablePadding="14dp"
-                          android:gravity="center"
+                          android:drawableTint="#FFFFFF"
+                          android:drawablePadding="18dp"
+                          android:gravity="center_vertical"
+                          android:paddingStart="14dp"
+                          android:paddingEnd="12dp"
                           android:text="Touch Controls"
                           android:textColor="#FFFFFF"
-                          android:textSize="16sp"
+                          android:textSize="14sp"
                           android:textStyle="bold"
+                          android:textAllCaps="false"
+                          android:includeFontPadding="false"
+                          android:maxLines="1"
                           app:layout_constraintTop_toBottomOf="@id/plt_hero_caption"
                           app:layout_constraintStart_toStartOf="parent"
-                          app:layout_constraintEnd_toStartOf="@id/controller_button"/>
+                          app:layout_constraintEnd_toEndOf="parent"/>
+                      <View
+                          android:id="@+id/plt_divider_touch"
+                          android:layout_width="0dp"
+                          android:layout_height="1dp"
+                          android:background="#55FFFFFF"
+                          app:layout_constraintTop_toBottomOf="@id/custom_control_button"
+                          app:layout_constraintStart_toStartOf="parent"
+                          app:layout_constraintEnd_toEndOf="parent"/>
                       <com.kdt.mcgui.LauncherMenuButton
                           android:id="@+id/controller_button"
                           style="@style/LauncherMenuButton.Universal"
                           android:layout_width="0dp"
-                          android:layout_height="112dp"
-                          android:layout_marginTop="26dp"
-                          android:layout_marginStart="7dp"
-                          android:background="@drawable/plt_dark_card"
+                          android:layout_height="58dp"
+                          android:background="@android:color/transparent"
                           android:drawableStart="@android:drawable/ic_media_play"
-                          android:drawableTint="#F2F4F7"
-                          android:drawablePadding="10dp"
-                          android:gravity="center"
+                          android:drawableTint="#FFFFFF"
+                          android:drawablePadding="18dp"
+                          android:gravity="center_vertical"
+                          android:paddingStart="14dp"
+                          android:paddingEnd="12dp"
                           android:text="Controller"
                           android:textColor="#FFFFFF"
-                          android:textSize="16sp"
+                          android:textSize="14sp"
                           android:textStyle="bold"
-                          app:layout_constraintTop_toBottomOf="@id/plt_hero_caption"
-                          app:layout_constraintStart_toEndOf="@id/custom_control_button"
+                          android:textAllCaps="false"
+                          android:includeFontPadding="false"
+                          android:maxLines="1"
+                          app:layout_constraintTop_toBottomOf="@id/plt_divider_touch"
+                          app:layout_constraintStart_toStartOf="parent"
+                          app:layout_constraintEnd_toEndOf="parent"/>
+                      <View
+                          android:id="@+id/plt_divider_controller"
+                          android:layout_width="0dp"
+                          android:layout_height="1dp"
+                          android:background="#55FFFFFF"
+                          app:layout_constraintTop_toBottomOf="@id/controller_button"
+                          app:layout_constraintStart_toStartOf="parent"
                           app:layout_constraintEnd_toEndOf="parent"/>
                       <com.kdt.mcgui.LauncherMenuButton
                           android:id="@+id/install_jar_button"
                           style="@style/LauncherMenuButton.Universal"
                           android:layout_width="0dp"
-                          android:layout_height="112dp"
-                          android:layout_marginTop="14dp"
-                          android:layout_marginEnd="7dp"
-                          android:background="@drawable/plt_dark_card"
+                          android:layout_height="58dp"
+                          android:background="@android:color/transparent"
                           android:drawableStart="@android:drawable/ic_menu_add"
-                          android:drawableTint="#F2F4F7"
-                          android:drawablePadding="10dp"
+                          android:drawableTint="#FFFFFF"
+                          android:drawablePadding="18dp"
                           android:gravity="center_vertical"
+                          android:paddingStart="14dp"
+                          android:paddingEnd="12dp"
                           android:text="Install JAR"
                           android:textColor="#FFFFFF"
                           android:textSize="14sp"
@@ -1211,24 +1246,29 @@ jobs:
                           android:textAllCaps="false"
                           android:includeFontPadding="false"
                           android:maxLines="1"
-                          android:ellipsize="end"
-                          android:paddingStart="16dp"
-                          android:paddingEnd="12dp"
-                          app:layout_constraintTop_toBottomOf="@id/custom_control_button"
+                          app:layout_constraintTop_toBottomOf="@id/plt_divider_controller"
                           app:layout_constraintStart_toStartOf="parent"
-                          app:layout_constraintEnd_toStartOf="@id/open_files_button"/>
+                          app:layout_constraintEnd_toEndOf="parent"/>
+                      <View
+                          android:id="@+id/plt_divider_install"
+                          android:layout_width="0dp"
+                          android:layout_height="1dp"
+                          android:background="#55FFFFFF"
+                          app:layout_constraintTop_toBottomOf="@id/open_files_button"
+                          app:layout_constraintStart_toStartOf="parent"
+                          app:layout_constraintEnd_toEndOf="parent"/>
                       <com.kdt.mcgui.LauncherMenuButton
                           android:id="@+id/open_files_button"
                           style="@style/LauncherMenuButton.Universal"
                           android:layout_width="0dp"
-                          android:layout_height="112dp"
-                          android:layout_marginTop="14dp"
-                          android:layout_marginStart="7dp"
-                          android:background="@drawable/plt_dark_card"
+                          android:layout_height="58dp"
+                          android:background="@android:color/transparent"
                           android:drawableStart="@android:drawable/ic_menu_agenda"
-                          android:drawableTint="#F2F4F7"
-                          android:drawablePadding="10dp"
+                          android:drawableTint="#FFFFFF"
+                          android:drawablePadding="18dp"
                           android:gravity="center_vertical"
+                          android:paddingStart="14dp"
+                          android:paddingEnd="12dp"
                           android:text="Game Files"
                           android:textColor="#FFFFFF"
                           android:textSize="14sp"
@@ -1236,11 +1276,8 @@ jobs:
                           android:textAllCaps="false"
                           android:includeFontPadding="false"
                           android:maxLines="1"
-                          android:ellipsize="end"
-                          android:paddingStart="16dp"
-                          android:paddingEnd="12dp"
-                          app:layout_constraintTop_toBottomOf="@id/controller_button"
-                          app:layout_constraintStart_toEndOf="@id/install_jar_button"
+                          app:layout_constraintTop_toBottomOf="@id/plt_divider_install"
+                          app:layout_constraintStart_toStartOf="parent"
                           app:layout_constraintEnd_toEndOf="parent"/>
                       <com.kdt.mcgui.LauncherMenuButton
                           android:id="@+id/player_settings_button"
@@ -1356,19 +1393,13 @@ jobs:
               protected void onDetachedFromWindow(){handler.removeCallbacks(frame);super.onDetachedFromWindow();}
               protected void onDraw(Canvas c){
                   super.onDraw(c); float w=getWidth(),h=getHeight();
-                  p.setShader(new LinearGradient(0,0,0,h*0.58f,0x88333D4A,0x00080A0D,Shader.TileMode.CLAMP));
-                  c.drawRect(0,0,w,h*0.64f,p); p.setShader(null);
-                  p.setColor(0xFF101820); Path back=new Path(); back.moveTo(0,h*0.52f);
-                  for(int i=0;i<=16;i++){float xx=w*i/16f;float yy=h*(0.34f+0.07f*(float)Math.abs(Math.sin(i*1.7)));back.lineTo(xx,yy);}
-                  back.lineTo(w,h*0.74f);back.lineTo(0,h*0.74f);back.close();c.drawPath(back,p);
-                  p.setColor(0xFF080D12); Path front=new Path();front.moveTo(0,h*0.64f);
-                  for(int i=0;i<=22;i++){float xx=w*i/22f;float yy=h*(0.48f+0.08f*(float)Math.abs(Math.sin(i*1.15+0.7)));front.lineTo(xx,yy);}
-                  front.lineTo(w,h*0.83f);front.lineTo(0,h*0.83f);front.close();c.drawPath(front,p);
-                  p.setColor(0x99FFFFFF);
-                  for(int i=0;i<x.length;i++){y[i]+=v[i];x[i]+=(float)Math.sin((y[i]+i)*7f)*0.00022f;if(y[i]>0.66f){y[i]=-0.02f;x[i]=random.nextFloat();}
-                      c.drawCircle(x[i]*w,y[i]*h,r[i],p);}
+                  p.setColor(0xBFFFFFFF);
+                  for(int i=0;i<x.length;i++){
+                      y[i]+=v[i]; x[i]+=(float)Math.sin((y[i]+i)*7f)*0.00022f;
+                      if(y[i]>1.02f){y[i]=-0.02f;x[i]=random.nextFloat();}
+                      c.drawCircle(x[i]*w,y[i]*h,r[i],p);
+                  }
               }
-          }
           """)
           menu_file = root / "fragments/MainMenuFragment.java"
           menu = menu_file.read_text()
