@@ -1351,6 +1351,143 @@ jobs:
               raise SystemExit("Could not remove stale Share Logs view reference")
           menu_file.write_text(menu)
 
+          # Optional compact in-game FPS overlay. Enabling it uses TextureView so
+          # each completed Minecraft frame can be counted accurately.
+          main_file = root / "MainActivity.java"
+          main = main_file.read_text()
+          def add_import(source, anchor, value):
+              if value not in source:
+                  if anchor not in source: raise SystemExit("Missing import anchor: " + anchor)
+                  source = source.replace(anchor, anchor + "\n" + value, 1)
+              return source
+          main = add_import(main, "import android.os.Bundle;", "import android.os.Handler;\nimport android.os.Looper;")
+          main = add_import(main, "import android.widget.Toast;", "import android.widget.TextView;\nimport android.view.Gravity;\nimport android.graphics.Typeface;")
+          main = add_import(main, "import androidx.drawerlayout.widget.DrawerLayout;", "import androidx.preference.PreferenceManager;")
+          main = main.replace(
+              "    private FrameLayout contentFrame;",
+              """    private FrameLayout contentFrame;
+              private TextView pltFpsView;
+              private final Handler pltFpsHandler = new Handler(Looper.getMainLooper());
+              private int pltFpsFrames;
+              private long pltFpsWindowStart;
+              private final Runnable pltFpsTicker = new Runnable() {
+                  @Override public void run() {
+                      if (pltFpsView == null || !pltFpsView.isAttachedToWindow()) return;
+                      long now = android.os.SystemClock.elapsedRealtime();
+                      long elapsed = now - pltFpsWindowStart;
+                      int fps = elapsed > 0 ? Math.round(pltFpsFrames * 1000f / elapsed) : 0;
+                      pltFpsFrames = 0;
+                      pltFpsWindowStart = now;
+                      pltFpsView.setText(fps + " FPS");
+                      pltFpsHandler.postDelayed(this, 1000);
+                  }
+              };"""
+          )
+          marker = "        contentFrame = findViewById(R.id.content_frame);"
+          setup = """        contentFrame = findViewById(R.id.content_frame);
+                  if (PreferenceManager.getDefaultSharedPreferences(this).getBoolean("plt_fps_enabled", false)) {
+                      pltFpsView = new TextView(this);
+                      pltFpsView.setText("0 FPS");
+                      pltFpsView.setTextSize(11);
+                      pltFpsView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+                      pltFpsView.setPadding(7, 3, 7, 3);
+                      pltFpsView.setBackgroundColor(0x66000000);
+                      String color = PreferenceManager.getDefaultSharedPreferences(this).getString("plt_fps_color", "#FFFFFF");
+                      int textColor = Color.WHITE;
+                      if ("#00FF66".equals(color)) textColor = Color.rgb(0,255,102);
+                      else if ("#00D9FF".equals(color)) textColor = Color.rgb(0,217,255);
+                      else if ("#FFFF00".equals(color)) textColor = Color.YELLOW;
+                      else if ("#FF5555".equals(color)) textColor = Color.rgb(255,85,85);
+                      else if ("#FF8C00".equals(color)) textColor = Color.rgb(255,140,0);
+                      pltFpsView.setTextColor(textColor);
+                      FrameLayout.LayoutParams fpsParams = new FrameLayout.LayoutParams(
+                          FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                          Gravity.TOP | Gravity.RIGHT);
+                      fpsParams.topMargin = (int) (8 * getResources().getDisplayMetrics().density);
+                      fpsParams.rightMargin = (int) (8 * getResources().getDisplayMetrics().density);
+                      contentFrame.addView(pltFpsView, fpsParams);
+                      pltFpsWindowStart = android.os.SystemClock.elapsedRealtime();
+                      pltFpsHandler.postDelayed(pltFpsTicker, 1000);
+                  }"""
+          if marker not in main: raise SystemExit("Could not locate MainActivity view binding for FPS overlay")
+          if "plt_fps_enabled" not in main:
+              main = main.replace(marker, setup, 1)
+          frame_method = """
+              public void onMinecraftFrameRendered() {
+                  if (pltFpsView != null) pltFpsFrames++;
+              }
+
+              @Override
+              protected void onDestroy() {
+                  pltFpsHandler.removeCallbacks(pltFpsTicker);
+          """
+          old_destroy = """    @Override
+              protected void onDestroy() {
+                  super.onDestroy();"""
+          if "onMinecraftFrameRendered()" not in main:
+              if old_destroy not in main: raise SystemExit("Could not locate MainActivity.onDestroy for FPS cleanup")
+              main = main.replace(old_destroy, frame_method + "        super.onDestroy();", 1)
+          main_file.write_text(main)
+
+          surface_file = root / "MinecraftGLSurface.java"
+          surface = surface_file.read_text()
+          if "plt_fps_enabled" not in surface:
+              surface = surface.replace(
+                  "    boolean useSurfaceView = LauncherPreferences.PREF_USE_ALTERNATE_SURFACE;",
+                  """    boolean useSurfaceView = LauncherPreferences.PREF_USE_ALTERNATE_SURFACE
+                      && !androidx.preference.PreferenceManager.getDefaultSharedPreferences(getContext())
+                          .getBoolean("plt_fps_enabled", false);"""
+              )
+          if "onMinecraftFrameRendered" not in surface:
+              surface = surface.replace(
+                  """                public void onSurfaceTextureUpdated(@NonNull SurfaceTexture surface) {
+                      // TODO: Triggers on eglSwapBuffers. Add a loading message and make it end here
+                  }""",
+                  """                public void onSurfaceTextureUpdated(@NonNull SurfaceTexture surface) {
+                      ((MainActivity) getContext()).onMinecraftFrameRendered();
+                  }"""
+              )
+              if "onMinecraftFrameRendered" not in surface:
+                  raise SystemExit("Could not attach FPS counting to completed TextureView frames")
+          surface_file.write_text(surface)
+
+          video_prefs_file = res_root / "xml/pref_video.xml"
+          video_prefs = video_prefs_file.read_text()
+          fps_prefs = """        <PreferenceCategory android:title="Performance overlay">
+                  <androidx.preference.SwitchPreferenceCompat
+                      android:key="plt_fps_enabled"
+                      android:defaultValue="false"
+                      android:title="Show FPS counter"
+                      android:summary="Show a small live FPS counter in the top-right corner while playing" />
+                  <androidx.preference.ListPreference
+                      android:key="plt_fps_color"
+                      android:defaultValue="#FFFFFF"
+                      android:title="FPS counter color"
+                      android:entries="@array/plt_fps_color_names"
+                      android:entryValues="@array/plt_fps_color_values"
+                      android:summary="Choose the FPS counter text color" />
+              </PreferenceCategory>
+
+          """
+          if "plt_fps_enabled" not in video_prefs:
+              end = "</PreferenceScreen>"
+              if end not in video_prefs: raise SystemExit("Could not find end of video preferences")
+              video_prefs = video_prefs.replace(end, fps_prefs + end, 1)
+          video_prefs_file.write_text(video_prefs)
+
+          arrays_file = res_root / "values/arrays.xml"
+          arrays = arrays_file.read_text()
+          if "plt_fps_color_names" not in arrays:
+              insert = """    <string-array name="plt_fps_color_names">
+                  <item>White</item><item>Green</item><item>Cyan</item><item>Yellow</item><item>Red</item><item>Orange</item>
+              </string-array>
+              <string-array name="plt_fps_color_values">
+                  <item>#FFFFFF</item><item>#00FF66</item><item>#00D9FF</item><item>#FFFF00</item><item>#FF5555</item><item>#FF8C00</item>
+              </string-array>
+          """
+              arrays = arrays.replace("</resources>", insert + "\n</resources>", 1)
+          arrays_file.write_text(arrays)
+
           PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
