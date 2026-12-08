@@ -1212,7 +1212,7 @@ jobs:
                           android:drawablePadding="14dp"
                           android:paddingStart="18dp"
                           android:gravity="center_vertical"
-                          android:text="Player Settings    ›\nProfile, memory & Java"
+                          android:text="Player Settings    ›\nProfile, memory and Java"
                           android:textColor="#FFFFFF"
                           android:textSize="13sp"
                           app:layout_constraintTop_toBottomOf="@id/install_jar_button"
