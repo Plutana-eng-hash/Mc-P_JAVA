@@ -273,7 +273,7 @@ jobs:
                   android:id="@+id/controller_button"
                   style="@style/LauncherMenuButton.Universal"
                   android:layout_width="match_parent"
-                  android:drawableStart="@drawable/ic_menu_custom_controls"
+                  android:drawableStart="@drawable/plt_touch_icon"
                   android:text="Controller mapping"
                   app:layout_constraintTop_toTopOf="parent" />
 
@@ -1069,6 +1069,16 @@ jobs:
               raise SystemExit("Could not patch MainActivity.onDestroy for launcher return")
           game_activity_file.write_text(game_activity)
 
+
+          # Finger-tap icon for the Touch Controls shortcut.
+          (res_root / "drawable/plt_touch_icon.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFFFF"
+                  android:pathData="M9,11V5.5a1.5,1.5 0,0 1,3 0V11h1V8a1.5,1.5 0,0 1,3 0v4h1a1.5,1.5 0,0 1,3 0v5c0,3.3 -2.7,6 -6,6h-2.2c-1.8,0 -3.5,-0.8 -4.6,-2.2L4,16.8a1.5,1.5 0,0 1,2.4 -1.8L9,18V11zM4,2.5a0.75,0.75 0,0 1,1.5 0v2a0.75,0.75 0,0 1,-1.5 0v-2zM1.5,6a0.75,0.75 0,0 1,0 -1.5h2a0.75,0.75 0,0 1,0 1.5h-2zM6.5,7.5a0.75,0.75 0,0 1,0 -1.06l1.4,-1.4a0.75,0.75 0,0 1,1.06 1.06l-1.4,1.4a0.75,0.75 0,0 1,-1.06 0z"/>
+          </vector>
+          """)
 
           # Dedicated gamepad icon for the Controller shortcut.
           (res_root / "drawable/plt_controller_icon.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
