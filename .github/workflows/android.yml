@@ -765,6 +765,10 @@ jobs:
                           mLastLookX = event.getX(0);
                           mLastLookY = event.getY(0);
                           if (!getProperties().isToggle) sendKeyPresses(true);
+                          setPressed(true);
+                          animate().cancel();
+                          animate().scaleX(0.94f).scaleY(0.94f).alpha(0.82f).setDuration(75).start();
+                          invalidate();
                           break;
 
                       case MotionEvent.ACTION_POINTER_DOWN:
@@ -801,23 +805,32 @@ jobs:
                           } else if (mLookGestureStarted && !getProperties().isToggle) {
                               sendKeyPresses(false);
                           }
+                          setPressed(false);
+                          animate().cancel();
+                          animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(90).start();
                           mActivePointerId = MotionEvent.INVALID_POINTER_ID;
                           mLookGestureStarted = false;
                           mIsPointerOutOfBounds = false;
+                          performClick();
+                          invalidate();
                           break;
                       }
 
                       case MotionEvent.ACTION_CANCEL:
                           if (!getProperties().isToggle) sendKeyPresses(false);
+                          setPressed(false);
+                          animate().cancel();
+                          animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(90).start();
                           mActivePointerId = MotionEvent.INVALID_POINTER_ID;
                           mLookGestureStarted = false;
                           mIsPointerOutOfBounds = false;
+                          invalidate();
                           break;
 
                       default:
                           return false;
                   }
-                  return super.onTouchEvent(event);
+                  return true;
               }
 
 
