@@ -1701,12 +1701,15 @@ jobs:
                   setMinHeight((int) (48 * getResources().getDisplayMetrics().density));""",
               1
           )
-          start_token = '    @SuppressLint("ClickableViewAccessibility")\\n    @Override\\n    public boolean onTouchEvent(MotionEvent event) {'
+          signature = "public boolean onTouchEvent(MotionEvent event) {"
           end_token = '    @SuppressWarnings("BooleanMethodIsAlwaysInverted")'
-          if control_button.count(start_token) != 1 or control_button.count(end_token) != 1:
+          if control_button.count(signature) != 1 or control_button.count(end_token) != 1:
               raise SystemExit("Could not locate final ControlButton touch method")
-          start = control_button.index(start_token)
-          end = control_button.index(end_token, start)
+          signature_index = control_button.index(signature)
+          start = control_button.rfind("@SuppressLint", 0, signature_index)
+          if start < 0:
+              raise SystemExit("Could not locate ControlButton touch annotation")
+          end = control_button.index(end_token, signature_index)
           reliable_touch = """    @SuppressLint("ClickableViewAccessibility")
               @Override
               public boolean onTouchEvent(MotionEvent event) {
