@@ -728,7 +728,7 @@ jobs:
 
               """
           if "public void dispatchLookMotion(float deltaX, float deltaY)" not in surface:
-              marker = "    /** The event for mouse/joystick movements */"
+              marker = '    @SuppressLint("NewApi")'
               if surface.count(marker) != 1:
                   raise SystemExit("Could not find MinecraftGLSurface look-motion insertion point")
               surface = surface.replace(marker, look_method + marker, 1)
