@@ -825,6 +825,52 @@ jobs:
           control_button = control_button[:touch_start] + touch_method + control_button[touch_end:]
           control_button_file.write_text(control_button)
 
+          # Fix the default gameplay tap mapping: a normal tap/short hold on the
+          # Minecraft surface must be a LEFT click, never an accidental right click.
+          right_gesture_file = root / "customcontrols/mouse/RightClickGesture.java"
+          right_gesture = right_gesture_file.read_text()
+          right_gesture = right_gesture.replace(
+              "CallbackBridge.sendMouseButton(LwjglGlfwKeycode.GLFW_MOUSE_BUTTON_RIGHT, true);",
+              "CallbackBridge.sendMouseButton(LwjglGlfwKeycode.GLFW_MOUSE_BUTTON_LEFT, true);"
+          ).replace(
+              "CallbackBridge.sendMouseButton(LwjglGlfwKeycode.GLFW_MOUSE_BUTTON_RIGHT, false);",
+              "CallbackBridge.sendMouseButton(LwjglGlfwKeycode.GLFW_MOUSE_BUTTON_LEFT, false);"
+          )
+          right_gesture_file.write_text(right_gesture)
+
+          # Make modifier buttons reliably consume the full pointer stream and
+          # release the exact key they pressed, including ACTION_CANCEL.
+          control_button_file = root / "customcontrols/buttons/ControlButton.java"
+          control_button = control_button_file.read_text()
+          control_button = control_button.replace(
+              "                  return super.onTouchEvent(event);\n              }",
+              "                  return true;\n              }", 1
+          )
+          control_button_file.write_text(control_button)
+
+          # Ensure independent fingers can target separate on-screen controls
+          # (for example, movement + Shift/Ctrl) without stealing each other's stream.
+          control_layout_file = root / "customcontrols/ControlLayout.java"
+          control_layout = control_layout_file.read_text()
+          if "setMotionEventSplittingEnabled(true);" not in control_layout:
+              ctor_marker = "    public ControlLayout("
+              ctor_index = control_layout.find(ctor_marker)
+              if ctor_index < 0:
+                  raise SystemExit("Could not find ControlLayout constructor for multi-touch")
+              brace = control_layout.find("{", ctor_index)
+              if brace < 0:
+                  raise SystemExit("Could not find ControlLayout constructor body")
+              control_layout = control_layout[:brace+1] + "\n        setMotionEventSplittingEnabled(true);" + control_layout[brace+1:]
+              control_layout_file.write_text(control_layout)
+
+          # Enlarge hotbar hit area while preserving its nine equal slot targets.
+          # Make it slightly taller for thumb taps; use pointer-aware tracking.
+          hotbar_file = root / "customcontrols/mouse/HotbarView.java"
+          hotbar = hotbar_file.read_text()
+          hotbar = hotbar.replace("marginLayoutParams.height = height = mcScale(44);",
+                                  "marginLayoutParams.height = height = mcScale(52);", 1)
+          hotbar_file.write_text(hotbar)
+
           # Apply raw relative camera movement without routing touch-down/up through
           # Minecraft's click and touch-controller gesture processors.
           surface = surface_file.read_text()
