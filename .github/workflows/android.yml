@@ -853,14 +853,14 @@ jobs:
           control_layout_file = root / "customcontrols/ControlLayout.java"
           control_layout = control_layout_file.read_text()
           if "setMotionEventSplittingEnabled(true);" not in control_layout:
-              ctor_marker = "    public ControlLayout("
-              ctor_index = control_layout.find(ctor_marker)
-              if ctor_index < 0:
-                  raise SystemExit("Could not find ControlLayout constructor for multi-touch")
-              brace = control_layout.find("{", ctor_index)
-              if brace < 0:
-                  raise SystemExit("Could not find ControlLayout constructor body")
-              control_layout = control_layout[:brace+1] + "\n        setMotionEventSplittingEnabled(true);" + control_layout[brace+1:]
+              for ctor_marker in ("    public ControlLayout(Context ctx) {",
+                                  "    public ControlLayout(Context ctx, AttributeSet attrs) {"):
+                  if ctor_marker not in control_layout:
+                      raise SystemExit("Could not find ControlLayout constructor: " + ctor_marker)
+                  control_layout = control_layout.replace(
+                      ctor_marker,
+                      ctor_marker + "\n        setMotionEventSplittingEnabled(true);", 1
+                  )
               control_layout_file.write_text(control_layout)
 
           # Enlarge hotbar hit area while preserving its nine equal slot targets.
