@@ -853,14 +853,14 @@ jobs:
           control_layout_file = root / "customcontrols/ControlLayout.java"
           control_layout = control_layout_file.read_text()
           if "setMotionEventSplittingEnabled(true);" not in control_layout:
-              for ctor_marker in ("    public ControlLayout(Context ctx) {",
-                                  "    public ControlLayout(Context ctx, AttributeSet attrs) {"):
-                  if ctor_marker not in control_layout:
-                      raise SystemExit("Could not find ControlLayout constructor: " + ctor_marker)
-                  control_layout = control_layout.replace(
-                      ctor_marker,
-                      ctor_marker + "\n        setMotionEventSplittingEnabled(true);", 1
-                  )
+              # Match upstream's tab-indented constructors without assuming indentation.
+              control_layout, count = re.subn(
+                  r"(public ControlLayout\\(Context ctx(?:, AttributeSet attrs)?\\) \\{\\s*super\\(ctx(?:, attrs)?\\);)",
+                  r"\\1\\n        setMotionEventSplittingEnabled(true);",
+                  control_layout
+              )
+              if count != 2:
+                  raise SystemExit("Expected both ControlLayout constructors; patched " + str(count))
               control_layout_file.write_text(control_layout)
 
           # Enlarge hotbar hit area while preserving its nine equal slot targets.
