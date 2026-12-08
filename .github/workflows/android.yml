@@ -534,7 +534,6 @@ jobs:
               menu = menu.replace(
                   "        Button mOpenDirectoryButton = view.findViewById(R.id.open_files_button);",
                   """        Button mOpenDirectoryButton = view.findViewById(R.id.open_files_button);
-                  Button mControllerButton = view.findViewById(R.id.controller_button);
                   Button mPlayerSettingsButton = view.findViewById(R.id.player_settings_button);"""
               )
               menu = menu.replace(
