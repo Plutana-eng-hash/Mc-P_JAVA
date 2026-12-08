@@ -1402,9 +1402,8 @@ jobs:
                       pltFpsView.setTextColor(textColor);
                       FrameLayout.LayoutParams fpsParams = new FrameLayout.LayoutParams(
                           FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-                          Gravity.TOP | Gravity.RIGHT);
+                          Gravity.TOP | Gravity.CENTER_HORIZONTAL);
                       fpsParams.topMargin = (int) (8 * getResources().getDisplayMetrics().density);
-                      fpsParams.rightMargin = (int) (8 * getResources().getDisplayMetrics().density);
                       contentFrame.addView(pltFpsView, fpsParams);
                       pltFpsWindowStart = android.os.SystemClock.elapsedRealtime();
                       pltFpsHandler.postDelayed(pltFpsTicker, 1000);
