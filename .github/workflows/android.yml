@@ -1070,6 +1070,16 @@ jobs:
           game_activity_file.write_text(game_activity)
 
 
+          # Dedicated gamepad icon for the Controller shortcut.
+          (res_root / "drawable/plt_controller_icon.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFFFF"
+                  android:pathData="M21,6H3C1.9,6 1,6.9 1,8v8c0,1.1 0.9,2 2,2h18c1.1,0 2,-0.9 2,-2V8c0,-1.1 -0.9,-2 -2,-2zM11,13H9v2H7v-2H5v-2h2V9h2v2h2v2zM16.5,14.5a1.5,1.5 0,1 1,0 -3a1.5,1.5 0,0 1,0 3zM19,12a1.5,1.5 0,1 1,0 -3a1.5,1.5 0,0 1,0 3z"/>
+          </vector>
+          """)
+
           # Simple launcher layout: original-style compact buttons arranged in two
           # balanced rows. Keep every label beside its icon and center each row cell.
           home_layout = """<?xml version="1.0" encoding="utf-8"?>
@@ -1163,7 +1173,7 @@ jobs:
                           android:gravity="center_vertical|start"
                           android:paddingStart="12dp"
                           android:paddingEnd="8dp"
-                          android:drawableStart="@android:drawable/ic_media_play"
+                          android:drawableStart="@drawable/plt_controller_icon"
                           android:drawablePadding="10dp"
                           android:text="Controller"
                           android:textAllCaps="false"
@@ -1190,7 +1200,7 @@ jobs:
                           android:paddingEnd="8dp"
                           android:drawableStart="@drawable/ic_menu_install_jar"
                           android:drawablePadding="10dp"
-                          android:text="Install JAR"
+                          android:text="Mod Install JAR"
                           android:textAllCaps="false"
                           android:textColor="#FFFFFF"
                           android:textSize="14sp"
