@@ -747,36 +747,19 @@ jobs:
               if gamepad.count(marker) != 1:
                   raise SystemExit("Could not find Gamepad trigger-state insertion point")
               gamepad = gamepad.replace(marker, trigger_state + marker, 1)
-          gamepad = gamepad.replace(
-              """            case KeyEvent.KEYCODE_BUTTON_L2:
-                          getCurrentMap().TRIGGER_LEFT.update(isKeyEventDown);
-                          break;
-                      case KeyEvent.KEYCODE_BUTTON_R2:
-                          getCurrentMap().TRIGGER_RIGHT.update(isKeyEventDown);
-                          break;""",
-              """            case KeyEvent.KEYCODE_BUTTON_L2:
-                          mLeftTriggerButtonDown = isKeyEventDown;
-                          getCurrentMap().TRIGGER_LEFT.update(mLeftTriggerButtonDown || mLeftTriggerAxisDown);
-                          break;
-                      case KeyEvent.KEYCODE_BUTTON_R2:
-                          mRightTriggerButtonDown = isKeyEventDown;
-                          getCurrentMap().TRIGGER_RIGHT.update(mRightTriggerButtonDown || mRightTriggerAxisDown);
-                          break;""", 1)
-          gamepad = gamepad.replace(
-              """            case AXIS_RTRIGGER:
-                          getCurrentMap().TRIGGER_RIGHT.update(value > 0.5);
-                          break;
-                      case AXIS_LTRIGGER:
-                          getCurrentMap().TRIGGER_LEFT.update(value > 0.5);
-                          break;""",
-              """            case AXIS_RTRIGGER:
-                          mRightTriggerAxisDown = value > 0.5f;
-                          getCurrentMap().TRIGGER_RIGHT.update(mRightTriggerButtonDown || mRightTriggerAxisDown);
-                          break;
-                      case AXIS_LTRIGGER:
-                          mLeftTriggerAxisDown = value > 0.5f;
-                          getCurrentMap().TRIGGER_LEFT.update(mLeftTriggerButtonDown || mLeftTriggerAxisDown);
-                          break;""", 1)
+          for old, new in (
+              ("getCurrentMap().TRIGGER_LEFT.update(isKeyEventDown);",
+               "mLeftTriggerButtonDown = isKeyEventDown;\n            getCurrentMap().TRIGGER_LEFT.update(mLeftTriggerButtonDown || mLeftTriggerAxisDown);"),
+              ("getCurrentMap().TRIGGER_RIGHT.update(isKeyEventDown);",
+               "mRightTriggerButtonDown = isKeyEventDown;\n            getCurrentMap().TRIGGER_RIGHT.update(mRightTriggerButtonDown || mRightTriggerAxisDown);"),
+              ("getCurrentMap().TRIGGER_RIGHT.update(value > 0.5);",
+               "mRightTriggerAxisDown = value > 0.5f;\n            getCurrentMap().TRIGGER_RIGHT.update(mRightTriggerButtonDown || mRightTriggerAxisDown);"),
+              ("getCurrentMap().TRIGGER_LEFT.update(value > 0.5);",
+               "mLeftTriggerAxisDown = value > 0.5f;\n            getCurrentMap().TRIGGER_LEFT.update(mLeftTriggerButtonDown || mLeftTriggerAxisDown);"),
+          ):
+              if gamepad.count(old) != 1:
+                  raise SystemExit("Could not find unique Gamepad trigger update: " + old)
+              gamepad = gamepad.replace(old, new, 1)
           if "mLeftTriggerButtonDown || mLeftTriggerAxisDown" not in gamepad or "mRightTriggerButtonDown || mRightTriggerAxisDown" not in gamepad:
               raise SystemExit("Could not combine digital and analog Gamepad trigger inputs")
           gamepad_file.write_text(gamepad)
@@ -806,31 +789,15 @@ jobs:
               if direct.count(marker) != 1:
                   raise SystemExit("Could not find DirectGamepad trigger insertion point")
               direct = direct.replace(marker, marker + "\n" + direct_fields, 1)
-          direct = direct.replace(
-              """            case KeyEvent.KEYCODE_BUTTON_L2:
-                      case MotionEvent.AXIS_LTRIGGER:
-                          gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_LEFT_TRIGGER;
-                          break;
-                      case KeyEvent.KEYCODE_BUTTON_R2:
-                      case MotionEvent.AXIS_RTRIGGER:
-                          gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER;
-                          break;""",
-              """            case KeyEvent.KEYCODE_BUTTON_L2:
-                          mLeftTriggerButtonDown = value > 0.5f;
-                          updateTriggerAxis(true);
-                          return;
-                      case MotionEvent.AXIS_LTRIGGER:
-                          mLeftTriggerAxisValue = Math.max(0f, value);
-                          updateTriggerAxis(true);
-                          return;
-                      case KeyEvent.KEYCODE_BUTTON_R2:
-                          mRightTriggerButtonDown = value > 0.5f;
-                          updateTriggerAxis(false);
-                          return;
-                      case MotionEvent.AXIS_RTRIGGER:
-                          mRightTriggerAxisValue = Math.max(0f, value);
-                          updateTriggerAxis(false);
-                          return;""", 1)
+          for old, new in (
+              ("case KeyEvent.KEYCODE_BUTTON_L2:\n            case MotionEvent.AXIS_LTRIGGER:\n                gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_LEFT_TRIGGER;\n                break;",
+               "case KeyEvent.KEYCODE_BUTTON_L2:\n                mLeftTriggerButtonDown = value > 0.5f;\n                updateTriggerAxis(true);\n                return;\n            case MotionEvent.AXIS_LTRIGGER:\n                mLeftTriggerAxisValue = Math.max(0f, value);\n                updateTriggerAxis(true);\n                return;"),
+              ("case KeyEvent.KEYCODE_BUTTON_R2:\n            case MotionEvent.AXIS_RTRIGGER:\n                gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER;\n                break;",
+               "case KeyEvent.KEYCODE_BUTTON_R2:\n                mRightTriggerButtonDown = value > 0.5f;\n                updateTriggerAxis(false);\n                return;\n            case MotionEvent.AXIS_RTRIGGER:\n                mRightTriggerAxisValue = Math.max(0f, value);\n                updateTriggerAxis(false);\n                return;"),
+          ):
+              if old not in direct:
+                  raise SystemExit("Could not find DirectGamepad trigger mapping")
+              direct = direct.replace(old, new, 1)
           if "mLeftTriggerAxisValue = Math.max(0f, value)" not in direct or "mRightTriggerAxisValue = Math.max(0f, value)" not in direct:
               raise SystemExit("Could not merge DirectGamepad trigger event streams")
           direct_file.write_text(direct)
