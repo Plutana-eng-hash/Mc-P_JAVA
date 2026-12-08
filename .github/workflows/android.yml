@@ -628,11 +628,11 @@ jobs:
           # ACTION_DOWN into the game surface also activates touch-controller click gestures.
           control_button = control_button_file.read_text()
           old_look_fields = "    private MotionEvent mPendingLookDown;\n    private boolean mLookGestureStarted = false;"
-          new_look_fields = "    private float mLastLookX;\\n    private float mLastLookY;\\n    private boolean mLookGestureStarted = false;"
+          new_look_fields = "    private float mLastLookX;\n    private float mLastLookY;\n    private boolean mLookGestureStarted = false;"
           if old_look_fields not in control_button:
               raise SystemExit("Could not locate look-through pointer fields")
           control_button = control_button.replace(old_look_fields, new_look_fields, 1)
-          touch_start_marker = '    @SuppressLint("ClickableViewAccessibility")\\n    @Override\\n    public boolean onTouchEvent(MotionEvent event) {'
+          touch_start_marker = '    @SuppressLint("ClickableViewAccessibility")\n    @Override\n    public boolean onTouchEvent(MotionEvent event) {'
           touch_end_marker = '    @SuppressWarnings("BooleanMethodIsAlwaysInverted")'
           if control_button.count(touch_start_marker) != 1 or control_button.count(touch_end_marker) != 1:
               raise SystemExit("Could not locate look-through touch handler for click fix")
@@ -805,7 +805,7 @@ jobs:
               marker = "public class DirectGamepad implements GamepadHandler {"
               if direct.count(marker) != 1:
                   raise SystemExit("Could not find DirectGamepad trigger insertion point")
-              direct = direct.replace(marker, marker + "\\n    " + direct_fields, 1)
+              direct = direct.replace(marker, marker + "\n" + direct_fields, 1)
           direct = direct.replace(
               """            case KeyEvent.KEYCODE_BUTTON_L2:
                       case MotionEvent.AXIS_LTRIGGER:
