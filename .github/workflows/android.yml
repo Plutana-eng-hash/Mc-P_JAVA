@@ -1014,6 +1014,226 @@ jobs:
               raise SystemExit("Could not patch MainActivity.onDestroy for launcher return")
           game_activity_file.write_text(game_activity)
 
+
+          # Dark Minimal redesign based on the user's supplied reference.
+          # Keep upstream view IDs so the existing launcher actions remain intact.
+          home_layout = res_root / "layout/fragment_launcher.xml"
+          home_layout.write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:app="http://schemas.android.com/apk/res-auto"
+              android:id="@+id/fragment_menu_main"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:background="#080808">
+              <ScrollView
+                  android:layout_width="match_parent"
+                  android:layout_height="0dp"
+                  android:fillViewport="true"
+                  app:layout_constraintTop_toTopOf="parent"
+                  app:layout_constraintBottom_toTopOf="@id/mc_version_spinner">
+                  <androidx.constraintlayout.widget.ConstraintLayout
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:paddingStart="16dp"
+                      android:paddingEnd="16dp"
+                      android:paddingTop="18dp"
+                      android:paddingBottom="18dp">
+                      <TextView
+                          android:id="@+id/plt_brand"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="⬡  PLT-JAVA"
+                          android:textColor="#FFFFFF"
+                          android:textStyle="bold"
+                          android:textSize="25sp"
+                          android:letterSpacing="0.04"
+                          app:layout_constraintTop_toTopOf="parent"
+                          app:layout_constraintStart_toStartOf="parent"/>
+                      <TextView
+                          android:id="@+id/plt_subtitle"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="MINECRAFT JAVA  •  LOCAL ACCOUNT"
+                          android:textColor="#B8B8B8"
+                          android:textSize="11sp"
+                          android:letterSpacing="0.10"
+                          android:layout_marginTop="8dp"
+                          app:layout_constraintTop_toBottomOf="@id/plt_brand"
+                          app:layout_constraintStart_toStartOf="parent"/>
+                      <com.kdt.mcgui.LauncherMenuButton
+                          android:id="@+id/news_button"
+                          style="@style/LauncherMenuButton.Universal"
+                          android:layout_width="0dp"
+                          android:layout_height="1dp"
+                          android:visibility="gone"
+                          app:layout_constraintTop_toBottomOf="@id/plt_subtitle"
+                          app:layout_constraintStart_toStartOf="parent"
+                          app:layout_constraintEnd_toEndOf="parent"/>
+                      <View
+                          android:id="@+id/social_divider"
+                          android:layout_width="1dp"
+                          android:layout_height="1dp"
+                          android:visibility="gone"
+                          app:layout_constraintTop_toBottomOf="@id/news_button"
+                          app:layout_constraintStart_toStartOf="parent"/>
+                      <com.kdt.mcgui.LauncherMenuButton
+                          android:id="@+id/discord_button"
+                          style="@style/LauncherMenuButton.Universal"
+                          android:layout_width="1dp"
+                          android:layout_height="1dp"
+                          android:visibility="gone"
+                          app:layout_constraintTop_toBottomOf="@id/news_button"
+                          app:layout_constraintStart_toStartOf="parent"/>
+                      <com.kdt.mcgui.LauncherMenuButton
+                          android:id="@+id/custom_control_button"
+                          style="@style/LauncherMenuButton.Universal"
+                          android:layout_width="match_parent"
+                          android:layout_height="64dp"
+                          android:layout_marginTop="20dp"
+                          android:background="@drawable/plt_dark_card"
+                          android:drawableStart="@drawable/ic_menu_custom_controls"
+                          android:drawablePadding="14dp"
+                          android:paddingStart="18dp"
+                          android:text="Touch Controls  ·  Customize layout"
+                          android:textColor="#FFFFFF"
+                          app:layout_constraintTop_toBottomOf="@id/news_button"/>
+                      <com.kdt.mcgui.LauncherMenuButton
+                          android:id="@+id/install_jar_button"
+                          style="@style/LauncherMenuButton.Universal"
+                          android:layout_width="match_parent"
+                          android:layout_height="58dp"
+                          android:layout_marginTop="10dp"
+                          android:background="@drawable/plt_dark_card"
+                          android:drawableStart="@drawable/ic_menu_install_jar"
+                          android:paddingStart="18dp"
+                          android:text="Install JAR / Mod loader"
+                          android:textColor="#FFFFFF"
+                          app:layout_constraintTop_toBottomOf="@id/custom_control_button"/>
+                      <com.kdt.mcgui.LauncherMenuButton
+                          android:id="@+id/share_logs_button"
+                          style="@style/LauncherMenuButton.Universal"
+                          android:layout_width="match_parent"
+                          android:layout_height="58dp"
+                          android:layout_marginTop="10dp"
+                          android:background="@drawable/plt_dark_card"
+                          android:drawableStart="@android:drawable/ic_menu_share"
+                          android:paddingStart="18dp"
+                          android:text="Share debug logs"
+                          android:textColor="#FFFFFF"
+                          app:layout_constraintTop_toBottomOf="@id/install_jar_button"/>
+                      <com.kdt.mcgui.LauncherMenuButton
+                          android:id="@+id/open_files_button"
+                          style="@style/LauncherMenuButton.Universal"
+                          android:layout_width="match_parent"
+                          android:layout_height="58dp"
+                          android:layout_marginTop="10dp"
+                          android:background="@drawable/plt_dark_card"
+                          android:drawableStart="@drawable/ic_folder"
+                          android:paddingStart="18dp"
+                          android:text="Game files"
+                          android:textColor="#FFFFFF"
+                          app:layout_constraintTop_toBottomOf="@id/share_logs_button"/>
+                  </androidx.constraintlayout.widget.ConstraintLayout>
+              </ScrollView>
+              <com.kdt.mcgui.mcVersionSpinner
+                  android:id="@+id/mc_version_spinner"
+                  android:layout_width="0dp"
+                  android:layout_height="52dp"
+                  android:layout_marginStart="16dp"
+                  android:layout_marginEnd="16dp"
+                  android:background="@drawable/plt_dark_card"
+                  app:layout_constraintBottom_toTopOf="@id/play_button"
+                  app:layout_constraintStart_toStartOf="parent"
+                  app:layout_constraintEnd_toEndOf="parent"/>
+              <ImageButton
+                  android:id="@+id/edit_profile_button"
+                  android:layout_width="48dp"
+                  android:layout_height="48dp"
+                  android:background="?android:attr/selectableItemBackground"
+                  android:src="@drawable/ic_edit_profile"
+                  app:layout_constraintEnd_toEndOf="@id/mc_version_spinner"
+                  app:layout_constraintTop_toTopOf="@id/mc_version_spinner"
+                  app:layout_constraintBottom_toBottomOf="@id/mc_version_spinner"/>
+              <View
+                  android:id="@+id/_background_display_view"
+                  android:layout_width="match_parent"
+                  android:layout_height="0dp"
+                  android:background="#080808"
+                  android:translationZ="-1dp"
+                  app:layout_constraintTop_toTopOf="@id/mc_version_spinner"
+                  app:layout_constraintBottom_toBottomOf="parent"/>
+              <com.kdt.mcgui.MineButton
+                  android:id="@+id/play_button"
+                  android:layout_width="match_parent"
+                  android:layout_height="62dp"
+                  android:layout_marginHorizontal="16dp"
+                  android:layout_marginBottom="16dp"
+                  android:backgroundTint="#F2F2F2"
+                  android:text="▶   PLAY"
+                  android:textColor="#080808"
+                  android:textStyle="bold"
+                  android:textSize="19sp"
+                  app:layout_constraintBottom_toBottomOf="parent"/>
+          </androidx.constraintlayout.widget.ConstraintLayout>
+          """)
+          # Dark rounded cards used by launcher shortcuts and version picker.
+          card_drawable = res_root / "drawable/plt_dark_card.xml"
+          card_drawable.write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <solid android:color="#E0181818"/>
+              <stroke android:width="1dp" android:color="#FF343434"/>
+              <corners android:radius="14dp"/>
+          </shape>
+          """)
+          # Subtle animated snowfall, drawn behind the interactive launcher content.
+          snow_file = root / "SnowfallView.java"
+          snow_file.write_text("""package net.kdt.pojavlaunch;
+          import android.content.Context;
+          import android.graphics.Canvas;
+          import android.graphics.Paint;
+          import android.view.View;
+          import android.os.Handler;
+          import android.os.Looper;
+          import java.util.Random;
+          public final class SnowfallView extends View {
+              private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Random random = new Random(17);
+              private final float[] x = new float[58], y = new float[58], radius = new float[58], speed = new float[58];
+              private final Handler handler = new Handler(Looper.getMainLooper());
+              private final Runnable frame = new Runnable() { public void run() { invalidate(); handler.postDelayed(this, 34); } };
+              public SnowfallView(Context context) {
+                  super(context); setClickable(false); setFocusable(false);
+                  for (int i=0;i<x.length;i++) { x[i]=random.nextFloat(); y[i]=random.nextFloat(); radius[i]=1f+random.nextFloat()*2f; speed[i]=0.0015f+random.nextFloat()*0.004f; }
+                  paint.setColor(0x99FFFFFF);
+              }
+              protected void onAttachedToWindow() { super.onAttachedToWindow(); handler.post(frame); }
+              protected void onDetachedFromWindow() { handler.removeCallbacks(frame); super.onDetachedFromWindow(); }
+              protected void onDraw(Canvas c) {
+                  super.onDraw(c); float w=getWidth(), h=getHeight();
+                  for (int i=0;i<x.length;i++) { y[i]+=speed[i]; x[i]+=(float)Math.sin((y[i]+i)*8f)*0.00035f; if(y[i]>1.02f){y[i]=-0.02f;x[i]=random.nextFloat();}
+                      c.drawCircle(x[i]*w,y[i]*h,radius[i],paint); }
+              }
+          }
+          """)
+          menu_file = root / "fragments/MainMenuFragment.java"
+          menu = menu_file.read_text()
+          if "new SnowfallView" not in menu:
+              menu = menu.replace("import androidx.fragment.app.Fragment;", "import androidx.fragment.app.Fragment;\nimport androidx.constraintlayout.widget.ConstraintLayout;")
+              menu = menu.replace("        Button mNewsButton = view.findViewById(R.id.news_button);", """        if (view instanceof ConstraintLayout) {
+                      SnowfallView snow = new SnowfallView(requireContext());
+                      ((ConstraintLayout) view).addView(snow, 0, new ConstraintLayout.LayoutParams(
+                          ConstraintLayout.LayoutParams.MATCH_PARENT, ConstraintLayout.LayoutParams.MATCH_PARENT));
+                      snow.setElevation(0f);
+                  }
+                  Button mNewsButton = view.findViewById(R.id.news_button);""")
+              menu_file.write_text(menu)
+          # Consistent near-black palette across the app chrome.
+          colors_file = res_root / "values/colors.xml"
+          colors = colors_file.read_text()
+          colors = colors.replace("#181818", "#080808").replace("#232323", "#101010").replace("#242424", "#080808")
+          colors = colors.replace("#9649b8", "#F2F2F2")
+          colors_file.write_text(colors)
+
           PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
