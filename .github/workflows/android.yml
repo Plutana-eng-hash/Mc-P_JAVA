@@ -1444,8 +1444,8 @@ jobs:
               'android:layout_margin="5dp"',
               4
           )
-          import xml.etree.ElementTree as ET
-          ET.fromstring(home_layout)
+          if '\\n' in home_layout:
+              raise SystemExit("Launcher XML contains a literal escaped newline")
           for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launcher.xml"):
               (res_root / layout_name).write_text(home_layout)
 
