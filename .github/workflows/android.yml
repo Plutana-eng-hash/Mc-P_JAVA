@@ -294,6 +294,12 @@ jobs:
           # A drag off a button releases it; drifting onto another button never activates it.
           control_button_file = root / "customcontrols/buttons/ControlButton.java"
           control_button = control_button_file.read_text()
+          if "import net.kdt.pojavlaunch.MinecraftGLSurface;" not in control_button:
+              control_button = control_button.replace(
+                  "import net.kdt.pojavlaunch.MainActivity;",
+                  "import net.kdt.pojavlaunch.MainActivity;\nimport net.kdt.pojavlaunch.MinecraftGLSurface;",
+                  1
+              )
           field_marker = "    protected boolean mIsPointerOutOfBounds = false;"
           if control_button.count(field_marker) != 1:
               raise SystemExit("Could not find ControlButton pointer state")
