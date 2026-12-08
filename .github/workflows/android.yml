@@ -1413,7 +1413,7 @@ jobs:
           # Count actual EGL buffer swaps, not TextureView presentation callbacks.
           # TextureView callbacks can be coalesced to the display refresh rate (e.g. 60)
           # even while Minecraft renders more frames (e.g. 80).
-          egl_loader_file = root / "jni/ctxbridges/egl_loader.c"
+          egl_loader_file = root.parents[3] / "jni/ctxbridges/egl_loader.c"
           egl_loader = egl_loader_file.read_text()
           if "pltEglSwapCounter" not in egl_loader:
               egl_loader = egl_loader.replace(
@@ -1446,7 +1446,7 @@ jobs:
                   raise SystemExit("Could not install native EGL frame counter")
               egl_loader_file.write_text(egl_loader)
 
-          egl_bridge_file = root / "jni/egl_bridge.c"
+          egl_bridge_file = root.parents[3] / "jni/egl_bridge.c"
           egl_bridge = egl_bridge_file.read_text()
           if "Java_net_kdt_pojavlaunch_utils_JREUtils_getEglSwapCount" not in egl_bridge:
               egl_bridge += '''
@@ -1458,7 +1458,7 @@ jobs:
           '''
               egl_bridge_file.write_text(egl_bridge)
 
-          jre_utils_file = root / "java/net/kdt/pojavlaunch/utils/JREUtils.java"
+          jre_utils_file = root / "utils/JREUtils.java"
           jre_utils = jre_utils_file.read_text()
           native_anchor = "    public static native int chdir(String path);"
           if "getEglSwapCount" not in jre_utils:
