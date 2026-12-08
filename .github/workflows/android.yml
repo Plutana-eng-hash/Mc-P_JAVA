@@ -954,27 +954,26 @@ jobs:
               )
           mapper_layout_file.write_text(mapper_layout)
 
-          # Let Minecraft's own Unlimited framerate option reach the renderer.
-          # Vanilla stores the maximum slider position as 260 ("Unlimited").
-          # Only change it when the user's VSync option is explicitly off.
+          # Apply Unlimited only after reading the real options.txt for this profile.
           surface_file = root / "MinecraftGLSurface.java"
           surface = surface_file.read_text()
           old_vsync = """        MCOptionUtils.set("fullscreen", "off");
                   MCOptionUtils.set("overrideWidth", String.valueOf(windowWidth));"""
-          new_vsync = """        MCOptionUtils.set("fullscreen", "off");
+          new_vsync = """        // Reload this profile's Minecraft options before applying launch overrides.
+                  MCOptionUtils.load();
+                  MCOptionUtils.set("fullscreen", "off");
                   if ("false".equalsIgnoreCase(MCOptionUtils.get("enableVsync"))) {
+                      // Minecraft's highest maxFps slider value means Unlimited.
                       MCOptionUtils.set("maxFps", "260");
                   }
                   MCOptionUtils.set("overrideWidth", String.valueOf(windowWidth));"""
           if old_vsync not in surface:
               raise SystemExit("Could not locate Minecraft options initialization for unlimited FPS")
           surface = surface.replace(old_vsync, new_vsync, 1)
-          # Ask Android for the fastest seamless display mode available instead of
-          # assuming every phone has a 120 Hz panel.
-          old_refresh = "            float maxHz = 120f; // Set to 120 by default just to be safe"
-          new_refresh = "            float maxHz = getDisplay().getMode().getRefreshRate();"
+          old_refresh = "surface.setFrameRate(maxHz, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT, Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS);"
+          new_refresh = "surface.setFrameRate(maxHz, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT, Surface.CHANGE_FRAME_RATE_ALWAYS);"
           if old_refresh not in surface:
-              raise SystemExit("Could not locate Android display refresh-rate selection")
+              raise SystemExit("Could not locate Android frame-rate request")
           surface = surface.replace(old_refresh, new_refresh, 1)
           surface_file.write_text(surface)
 
