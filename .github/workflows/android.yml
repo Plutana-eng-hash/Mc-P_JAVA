@@ -1425,16 +1425,19 @@ jobs:
               </LinearLayout>
 
           """
-          menu_anchor = re.search(r'(?m)^              <LinearLayout\\s+android:id="@\\+id/plt_menu_rows"', home_layout)
+          menu_anchor = re.search(r'(?m)^              <LinearLayout\s+android:id="@\+id/plt_menu_rows"', home_layout)
           if menu_anchor:
               home_layout = home_layout[:menu_anchor.start()] + hero_block + home_layout[menu_anchor.start():]
+              grid_start = home_layout.index('android:id="@+id/plt_menu_rows"')
+              grid_tail = home_layout[grid_start:]
+              grid_tail = grid_tail.replace(
+                  'app:layout_constraintTop_toBottomOf="@id/plt_header"',
+                  'app:layout_constraintTop_toBottomOf="@id/plt_hero"',
+                  1
+              )
+              home_layout = home_layout[:grid_start] + grid_tail
           else:
               raise SystemExit("Could not find launcher shortcut grid insertion point")
-          home_layout = home_layout.replace(
-              'app:layout_constraintTop_toBottomOf="@id/plt_header"',
-              'app:layout_constraintTop_toBottomOf="@id/plt_hero"',
-              1
-          )
           home_layout = home_layout.replace(
               'android:layout_margin="4dp"',
               'android:layout_margin="5dp"',
