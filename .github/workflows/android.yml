@@ -273,7 +273,7 @@ jobs:
                   android:id="@+id/controller_button"
                   style="@style/LauncherMenuButton.Universal"
                   android:layout_width="match_parent"
-                  android:drawableStart="@drawable/plt_touch_icon"
+                  android:drawableStart="@drawable/plt_controller_icon"
                   android:text="Controller mapping"
                   app:layout_constraintTop_toTopOf="parent" />
 
@@ -1166,7 +1166,7 @@ jobs:
                           android:gravity="center_vertical|start"
                           android:paddingStart="12dp"
                           android:paddingEnd="8dp"
-                          android:drawableStart="@drawable/ic_menu_custom_controls"
+                          android:drawableStart="@drawable/plt_touch_icon"
                           android:drawablePadding="10dp"
                           android:text="Touch Controls"
                           android:textAllCaps="false"
