@@ -1434,16 +1434,14 @@ jobs:
                           .getBoolean("plt_fps_enabled", false);"""
               )
           if "onMinecraftFrameRendered" not in surface:
-              surface = surface.replace(
-                  """                public void onSurfaceTextureUpdated(@NonNull SurfaceTexture surface) {
-                      // TODO: Triggers on eglSwapBuffers. Add a loading message and make it end here
-                  }""",
-                  """                public void onSurfaceTextureUpdated(@NonNull SurfaceTexture surface) {
-                      ((MainActivity) getContext()).onMinecraftFrameRendered();
-                  }"""
+              surface, frame_hook_count = re.subn(
+                  r"(?s)(public void onSurfaceTextureUpdated\\(@NonNull SurfaceTexture surface\\) \\{).*?(\\n\\s*\\})",
+                  r"\\1\\n                    ((MainActivity) getContext()).onMinecraftFrameRendered();\\2",
+                  surface,
+                  count=1
               )
-              if "onMinecraftFrameRendered" not in surface:
-                  raise SystemExit("Could not attach FPS counting to completed TextureView frames")
+              if frame_hook_count != 1:
+                  raise SystemExit("Could not locate TextureView frame callback for FPS counter")
           surface_file.write_text(surface)
 
           video_prefs_file = res_root / "xml/pref_video.xml"
