@@ -1109,6 +1109,7 @@ jobs:
                       android:layout_height="48dp"
                       android:gravity="center"
                       android:padding="0dp"
+                      android:translationX="-5dp"
                       android:background="?android:attr/selectableItemBackgroundBorderless"
                       android:drawableTop="@android:drawable/ic_menu_manage"
                       android:drawableTint="#FFFFFF"
