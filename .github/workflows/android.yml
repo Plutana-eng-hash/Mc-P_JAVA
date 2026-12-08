@@ -1410,9 +1410,68 @@ jobs:
               raise SystemExit("Could not remove stale Share Logs view reference")
           menu_file.write_text(menu)
 
-          # Optional compact in-game FPS overlay. Enabling it uses TextureView so
-          # each completed Minecraft frame can be counted accurately.
-          main_file = root / "MainActivity.java"
+          # Count actual EGL buffer swaps, not TextureView presentation callbacks.
+          # TextureView callbacks can be coalesced to the display refresh rate (e.g. 60)
+          # even while Minecraft renders more frames (e.g. 80).
+          egl_loader_file = root / "jni/ctxbridges/egl_loader.c"
+          egl_loader = egl_loader_file.read_text()
+          if "pltEglSwapCounter" not in egl_loader:
+              egl_loader = egl_loader.replace(
+                  '#include <string.h>',
+                  '#include <string.h>\n#include <stdint.h>',
+                  1
+              )
+              egl_loader = egl_loader.replace(
+                  'EGLBoolean (*eglSwapBuffers_p) (EGLDisplay dpy, EGLSurface draw);',
+                  '''EGLBoolean (*eglSwapBuffers_p) (EGLDisplay dpy, EGLSurface draw);
+          static EGLBoolean (*pltEglSwapOriginal)(EGLDisplay dpy, EGLSurface draw);
+          static volatile uint64_t pltEglSwapCounter = 0;
+          static EGLBoolean pltEglSwapTracked(EGLDisplay dpy, EGLSurface draw) {
+              __atomic_add_fetch(&pltEglSwapCounter, 1, __ATOMIC_RELAXED);
+              return pltEglSwapOriginal(dpy, draw);
+          }
+          uint64_t pojavGetEglSwapCount(void) {
+              return __atomic_load_n(&pltEglSwapCounter, __ATOMIC_RELAXED);
+          }''',
+                  1
+              )
+              egl_loader = egl_loader.replace(
+                  'eglSwapBuffers_p = (void*) eglGetProcAddress_p("eglSwapBuffers");',
+                  '''eglSwapBuffers_p = (void*) eglGetProcAddress_p("eglSwapBuffers");
+              pltEglSwapOriginal = eglSwapBuffers_p;
+              if (pltEglSwapOriginal != NULL) eglSwapBuffers_p = pltEglSwapTracked;''',
+                  1
+              )
+              if "pltEglSwapTracked" not in egl_loader or "pltEglSwapOriginal = eglSwapBuffers_p" not in egl_loader:
+                  raise SystemExit("Could not install native EGL frame counter")
+              egl_loader_file.write_text(egl_loader)
+
+          egl_bridge_file = root / "jni/egl_bridge.c"
+          egl_bridge = egl_bridge_file.read_text()
+          if "Java_net_kdt_pojavlaunch_utils_JREUtils_getEglSwapCount" not in egl_bridge:
+              egl_bridge += '''
+          extern uint64_t pojavGetEglSwapCount(void);
+          JNIEXPORT jlong JNICALL
+          Java_net_kdt_pojavlaunch_utils_JREUtils_getEglSwapCount(JNIEnv *env, jclass clazz) {
+              return (jlong) pojavGetEglSwapCount();
+          }
+          '''
+              egl_bridge_file.write_text(egl_bridge)
+
+          jre_utils_file = root / "java/net/kdt/pojavlaunch/utils/JREUtils.java"
+          jre_utils = jre_utils_file.read_text()
+          native_anchor = "    public static native int chdir(String path);"
+          if "getEglSwapCount" not in jre_utils:
+              if native_anchor not in jre_utils:
+                  raise SystemExit("Could not add native EGL frame counter declaration")
+              jre_utils = jre_utils.replace(
+                  native_anchor,
+                  "    public static native long getEglSwapCount();\n" + native_anchor,
+                  1
+              )
+              jre_utils_file.write_text(jre_utils)
+
+          # Optional compact in-game FPS overlay.\n          # Count EGL swaps directly so readings can exceed display refresh rate.\n          main_file = root / "MainActivity.java"
           main = main_file.read_text()
           def add_import(source, anchor, value):
               if value not in source:
