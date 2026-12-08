@@ -855,8 +855,8 @@ jobs:
           if "setMotionEventSplittingEnabled(true);" not in control_layout:
               # Match upstream's tab-indented constructors without assuming indentation.
               control_layout, count = re.subn(
-                  r"(public ControlLayout\\(Context ctx(?:, AttributeSet attrs)?\\) \\{\\s*super\\(ctx(?:, attrs)?\\);)",
-                  r"\\1\\n        setMotionEventSplittingEnabled(true);",
+                  r"(public ControlLayout\(Context ctx(?:, AttributeSet attrs)?\) \{\s*super\(ctx(?:, attrs)?\);)",
+                  r"\1\n        setMotionEventSplittingEnabled(true);",
                   control_layout
               )
               if count != 2:
