@@ -944,6 +944,14 @@ jobs:
                   "app:layout_constraintTop_toTopOf=\"parent\">\n\n        <TextView",
                   "app:layout_constraintTop_toBottomOf=\"@id/controller_device_status\">\n\n        <TextView", 1
               )
+              mapper_layout = mapper_layout.replace(
+                  "android:id=\"@+id/gamepad_remapper_mode_container\"\n        android:layout_width=\"wrap_content\"",
+                  "android:id=\"@+id/gamepad_remapper_mode_container\"\n        android:layout_width=\"wrap_content\"", 1
+              )
+              mapper_layout = mapper_layout.replace(
+                  "app:layout_constraintStart_toStartOf=\"@+id/guideline4\"\n        app:layout_constraintTop_toTopOf=\"parent\">",
+                  "app:layout_constraintStart_toStartOf=\"@+id/guideline4\"\n        app:layout_constraintTop_toBottomOf=\"@id/controller_device_status\">", 1
+              )
           mapper_layout_file.write_text(mapper_layout)
 
           # Right-stick axis fallback for pads exposing RX/RY instead of Z/RZ.
