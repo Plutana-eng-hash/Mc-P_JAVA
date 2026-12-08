@@ -1425,11 +1425,11 @@ jobs:
               </LinearLayout>
 
           """
-          home_layout = home_layout.replace(
-              '              <LinearLayout\\n                  android:id="@+id/plt_menu_rows"',
-              hero_block + '              <LinearLayout\\n                  android:id="@+id/plt_menu_rows"',
-              1
-          )
+          menu_anchor = re.search(r'(?m)^              <LinearLayout\\s+android:id="@\\+id/plt_menu_rows"', home_layout)
+          if menu_anchor:
+              home_layout = home_layout[:menu_anchor.start()] + hero_block + home_layout[menu_anchor.start():]
+          else:
+              raise SystemExit("Could not find launcher shortcut grid insertion point")
           home_layout = home_layout.replace(
               'app:layout_constraintTop_toBottomOf="@id/plt_header"',
               'app:layout_constraintTop_toBottomOf="@id/plt_hero"',
@@ -1437,9 +1437,11 @@ jobs:
           )
           home_layout = home_layout.replace(
               'android:layout_margin="4dp"',
-              'android:layout_margin="5dp"\\n                          android:background="@drawable/plt_dark_card"',
+              'android:layout_margin="5dp"',
               4
           )
+          import xml.etree.ElementTree as ET
+          ET.fromstring(home_layout)
           for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launcher.xml"):
               (res_root / layout_name).write_text(home_layout)
 
