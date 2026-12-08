@@ -1427,14 +1427,14 @@ jobs:
               """    private FrameLayout contentFrame;
               private TextView pltFpsView;
               private final Handler pltFpsHandler = new Handler(Looper.getMainLooper());
-              private int pltFpsFrames;
+              private long pltFpsFrames;
               private long pltFpsWindowStart;
               private final Runnable pltFpsTicker = new Runnable() {
                   @Override public void run() {
                       if (pltFpsView == null || !pltFpsView.isAttachedToWindow()) return;
-                      long now = android.os.SystemClock.elapsedRealtime();
+                      long now = android.os.SystemClock.elapsedRealtimeNanos();
                       long elapsed = now - pltFpsWindowStart;
-                      int fps = elapsed > 0 ? Math.round(pltFpsFrames * 1000f / elapsed) : 0;
+                      int fps = elapsed > 0 ? (int) Math.round(pltFpsFrames * 1000000000.0 / elapsed) : 0;
                       pltFpsFrames = 0;
                       pltFpsWindowStart = now;
                       pltFpsView.setText(fps + " FPS");
@@ -1464,8 +1464,9 @@ jobs:
                           FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                           Gravity.TOP | Gravity.CENTER_HORIZONTAL);
                       fpsParams.topMargin = (int) (8 * getResources().getDisplayMetrics().density);
+                      fpsParams.leftMargin = (int) (-24 * getResources().getDisplayMetrics().density);
                       contentFrame.addView(pltFpsView, fpsParams);
-                      pltFpsWindowStart = android.os.SystemClock.elapsedRealtime();
+                      pltFpsWindowStart = android.os.SystemClock.elapsedRealtimeNanos();
                       pltFpsHandler.postDelayed(pltFpsTicker, 1000);
                   }"""
           if marker not in main: raise SystemExit("Could not locate MainActivity view binding for FPS overlay")
