@@ -328,7 +328,9 @@ jobs:
                       buttonLocation[0] - surfaceLocation[0],
                       buttonLocation[1] - surfaceLocation[1]
               );
-              gameSurface.dispatchTouchEvent(forwarded);
+              if (gameSurface instanceof MinecraftGLSurface) {
+                  ((MinecraftGLSurface) gameSurface).dispatchControlLookEvent(forwarded);
+              }
               forwarded.recycle();
           }
 
@@ -404,7 +406,8 @@ jobs:
                   default:
                       return false;
               }
-              return super.onTouchEvent(event);
+              // Consume the whole gesture so Android keeps delivering MOVE and UP.
+              return true;
           }
 
 
@@ -420,6 +423,56 @@ jobs:
               1
           )
           control_button_file.write_text(control_button)
+
+          # Forward button look-through as camera movement only. The normal touch
+          # processor interprets ACTION_DOWN as a click, so bypass its click gestures.
+          ingame_file = root / "customcontrols/mouse/InGameEventProcessor.java"
+          ingame = ingame_file.read_text()
+          look_only = """    public boolean processLookOnlyEvent(MotionEvent event) {
+                  switch (event.getActionMasked()) {
+                      case MotionEvent.ACTION_DOWN:
+                          mTracker.startTracking(event);
+                          break;
+                      case MotionEvent.ACTION_MOVE:
+                          mTracker.trackEvent(event);
+                          float[] vector = mTracker.getMotionVector();
+                          float dx = (float) (vector[0] * mSensitivity);
+                          float dy = (float) (vector[1] * mSensitivity);
+                          CallbackBridge.mouseX += dx;
+                          CallbackBridge.mouseY += dy;
+                          CallbackBridge.deltaX = dx;
+                          CallbackBridge.deltaY = dy;
+                          CallbackBridge.sendCursorPos(CallbackBridge.mouseX, CallbackBridge.mouseY);
+                          break;
+                      case MotionEvent.ACTION_UP:
+                      case MotionEvent.ACTION_CANCEL:
+                          mTracker.cancelTracking();
+                          break;
+                  }
+                  return true;
+              }
+
+          """
+          if "processLookOnlyEvent(MotionEvent event)" not in ingame:
+              marker = "    @Override\n    public boolean processTouchEvent(MotionEvent motionEvent) {"
+              if marker not in ingame: raise SystemExit("Could not locate in-game touch processor")
+              ingame = ingame.replace(marker, look_only + marker, 1)
+              ingame_file.write_text(ingame)
+
+          surface_file = root / "MinecraftGLSurface.java"
+          surface = surface_file.read_text()
+          if "dispatchControlLookEvent(MotionEvent event)" not in surface:
+              marker = "    /**\n     * The touch event for both grabbed an non-grabbed mouse state on the touch screen"
+              method = """    public void dispatchControlLookEvent(MotionEvent event) {
+                  if (CallbackBridge.isGrabbing() && mIngameProcessor != null) {
+                      mIngameProcessor.processLookOnlyEvent(event);
+                  }
+              }
+
+          """
+              if marker not in surface: raise SystemExit("Could not locate MinecraftGLSurface touch handler")
+              surface = surface.replace(marker, method + marker, 1)
+              surface_file.write_text(surface)
 
           # Make the Minecraft hotbar touch overlay easier to hit without
           # changing the actual rendered Minecraft HUD. Track one finger for
@@ -1399,6 +1452,7 @@ jobs:
                       else if ("#FFFF00".equals(color)) textColor = Color.YELLOW;
                       else if ("#FF5555".equals(color)) textColor = Color.rgb(255,85,85);
                       else if ("#FF8C00".equals(color)) textColor = Color.rgb(255,140,0);
+                      else if ("#B56CFF".equals(color)) textColor = Color.rgb(181,108,255);
                       pltFpsView.setTextColor(textColor);
                       FrameLayout.LayoutParams fpsParams = new FrameLayout.LayoutParams(
                           FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -1450,7 +1504,7 @@ jobs:
                       android:key="plt_fps_enabled"
                       android:defaultValue="false"
                       android:title="Show FPS counter"
-                      android:summary="Show a small live FPS counter in the top-right corner while playing" />
+                      android:summary="Show a small live FPS counter at the top-center while playing" />
                   <androidx.preference.ListPreference
                       android:key="plt_fps_color"
                       android:defaultValue="#FFFFFF"
@@ -1472,10 +1526,10 @@ jobs:
           arrays = arrays_file.read_text() if arrays_file.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
           if "plt_fps_color_names" not in arrays:
               insert = """    <string-array name="plt_fps_color_names">
-                  <item>White</item><item>Green</item><item>Cyan</item><item>Yellow</item><item>Red</item><item>Orange</item>
+                  <item>White</item><item>Green</item><item>Cyan</item><item>Yellow</item><item>Red</item><item>Orange</item><item>Purple</item>
               </string-array>
               <string-array name="plt_fps_color_values">
-                  <item>#FFFFFF</item><item>#00FF66</item><item>#00D9FF</item><item>#FFFF00</item><item>#FF5555</item><item>#FF8C00</item>
+                  <item>#FFFFFF</item><item>#00FF66</item><item>#00D9FF</item><item>#FFFF00</item><item>#FF5555</item><item>#FF8C00</item><item>#B56CFF</item>
               </string-array>
           """
               arrays = arrays.replace("</resources>", insert + "\n</resources>", 1)
