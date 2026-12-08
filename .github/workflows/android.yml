@@ -1406,11 +1406,11 @@ jobs:
           menu_file = root / "fragments/MainMenuFragment.java"
           menu = menu_file.read_text()
           menu, share_decl_count = re.subn(
-              r"(?m)^\\s*Button mShareLogsButton = view\\.findViewById\\(R\\.id\\.share_logs_button\\);\\s*\\n",
+              r"(?m)^\s*Button mShareLogsButton = view\.findViewById\(R\.id\.share_logs_button\);\s*\n",
               "", menu, count=1
           )
           menu, share_listener_count = re.subn(
-              r"(?m)^\\s*mShareLogsButton\\.setOnClickListener\\(.*?\\);\\s*\\n",
+              r"(?m)^\s*mShareLogsButton\.setOnClickListener\(.*?\);\s*\n",
               "", menu, count=1
           )
           if share_decl_count != 1 or share_listener_count != 1:
