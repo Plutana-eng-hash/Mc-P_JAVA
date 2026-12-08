@@ -73,22 +73,29 @@ jobs:
           # Local accounts may use the JAR installer; it does not authenticate with Microsoft.
           menu_file = root / "fragments/MainMenuFragment.java"
           menu = menu_file.read_text()
-          if "performance_button" not in menu:
-              menu = menu.replace(
-                  "        Button mOpenDirectoryButton = view.findViewById(R.id.open_files_button);",
-                  """        Button mOpenDirectoryButton = view.findViewById(R.id.open_files_button);
-                  Button mPerformanceButton = view.findViewById(R.id.performance_button);
-                  Button mSettingsButton = view.findViewById(R.id.settings_button);"""
-              )
-              menu = menu.replace(
-                  "        mShareLogsButton.setOnClickListener((v) -> shareLog(requireContext()));",
-                  """        mShareLogsButton.setOnClickListener((v) -> shareLog(requireContext()));
-                  mPerformanceButton.setOnClickListener(v -> Tools.swapFragment(requireActivity(), net.kdt.pojavlaunch.prefs.screens.LauncherPreferenceFragment.class, net.kdt.pojavlaunch.LauncherActivity.SETTING_FRAGMENT_TAG, null));
-                  mSettingsButton.setOnClickListener(v -> Tools.swapFragment(requireActivity(), net.kdt.pojavlaunch.prefs.screens.LauncherPreferenceFragment.class, net.kdt.pojavlaunch.LauncherActivity.SETTING_FRAGMENT_TAG, null));"""
-              )
-              if "mPerformanceButton.setOnClickListener" not in menu:
-                  raise SystemExit("Could not wire additional launcher shortcuts")
-              menu_file.write_text(menu)
+          # Remove the duplicate Performance/App Settings links; both previously
+          # opened the same preference fragment. Keep one dedicated Player Settings entry.
+          menu = menu.replace(
+              "        Button mPerformanceButton = view.findViewById(R.id.performance_button);\n                  Button mSettingsButton = view.findViewById(R.id.settings_button);\n",
+              ""
+          )
+          menu = menu.replace(
+              "        mShareLogsButton.setOnClickListener((v) -> shareLog(requireContext()));\n                  mPerformanceButton.setOnClickListener(v -> Tools.swapFragment(requireActivity(), net.kdt.pojavlaunch.prefs.screens.LauncherPreferenceFragment.class, net.kdt.pojavlaunch.LauncherActivity.SETTING_FRAGMENT_TAG, null));\n                  mSettingsButton.setOnClickListener(v -> Tools.swapFragment(requireActivity(), net.kdt.pojavlaunch.prefs.screens.LauncherPreferenceFragment.class, net.kdt.pojavlaunch.LauncherActivity.SETTING_FRAGMENT_TAG, null));",
+              "        mShareLogsButton.setOnClickListener((v) -> shareLog(requireContext()));"
+          )
+          menu = menu.replace(
+              "import androidx.fragment.app.Fragment;",
+              "import androidx.fragment.app.Fragment;\nimport androidx.constraintlayout.widget.ConstraintLayout;"
+          )
+          if "new SnowfallView" not in menu:
+              menu = menu.replace("        Button mNewsButton = view.findViewById(R.id.news_button);", """        if (view instanceof ConstraintLayout) {
+                      SnowfallView snow = new SnowfallView(requireContext());
+                      ((ConstraintLayout) view).addView(snow, 0, new ConstraintLayout.LayoutParams(
+                          ConstraintLayout.LayoutParams.MATCH_PARENT, ConstraintLayout.LayoutParams.MATCH_PARENT));
+                      snow.setElevation(0f);
+                  }
+                  Button mNewsButton = view.findViewById(R.id.news_button);""")
+          menu_file.write_text(menu)
           # Keep hasOnlineProfile import: other menu actions still use it.
           old_jar_gate = """        if (hasOnlineProfile()) {
                       mInstallJarButton.setOnClickListener(v -> runInstallerWithConfirmation(false));
@@ -1060,14 +1067,14 @@ jobs:
               android:id="@+id/fragment_menu_main"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
-              android:background="#080808">
+              android:background="#080A0D">
               <ScrollView
                   android:id="@+id/plt_home_scroll"
                   android:layout_width="0dp"
                   android:layout_height="0dp"
                   android:fillViewport="true"
                   android:clipToPadding="false"
-                  android:paddingBottom="14dp"
+                  android:paddingBottom="12dp"
                   app:layout_constraintTop_toTopOf="parent"
                   app:layout_constraintBottom_toTopOf="@id/mc_version_spinner"
                   app:layout_constraintStart_toStartOf="parent"
@@ -1077,8 +1084,8 @@ jobs:
                       android:layout_height="wrap_content"
                       android:paddingStart="18dp"
                       android:paddingEnd="18dp"
-                      android:paddingTop="18dp"
-                      android:paddingBottom="14dp">
+                      android:paddingTop="20dp"
+                      android:paddingBottom="12dp">
                       <TextView
                           android:id="@+id/plt_brand"
                           android:layout_width="wrap_content"
@@ -1086,30 +1093,30 @@ jobs:
                           android:text="⬡  PLT-JAVA"
                           android:textColor="#FFFFFF"
                           android:textStyle="bold"
-                          android:textSize="25sp"
-                          android:letterSpacing="0.04"
+                          android:textSize="23sp"
+                          android:letterSpacing="0.03"
                           app:layout_constraintTop_toTopOf="parent"
                           app:layout_constraintStart_toStartOf="parent"/>
                       <TextView
                           android:id="@+id/plt_subtitle"
                           android:layout_width="wrap_content"
                           android:layout_height="wrap_content"
-                          android:text="MINECRAFT JAVA  /  LOCAL ACCOUNT"
-                          android:textColor="#AFAFAF"
-                          android:textSize="11sp"
-                          android:letterSpacing="0.08"
-                          android:layout_marginTop="7dp"
+                          android:text="MINECRAFT JAVA  •  OFFLINE READY"
+                          android:textColor="#D0D3D8"
+                          android:textSize="12sp"
+                          android:letterSpacing="0.04"
+                          android:layout_marginTop="6dp"
                           app:layout_constraintTop_toBottomOf="@id/plt_brand"
                           app:layout_constraintStart_toStartOf="parent"/>
                       <TextView
                           android:id="@+id/plt_hero_title"
                           android:layout_width="0dp"
                           android:layout_height="wrap_content"
-                          android:text="Minecraft Java"
+                          android:text="Your Minecraft."
                           android:textColor="#FFFFFF"
-                          android:textSize="29sp"
+                          android:textSize="30sp"
                           android:textStyle="bold"
-                          android:layout_marginTop="27dp"
+                          android:layout_marginTop="30dp"
                           app:layout_constraintTop_toBottomOf="@id/plt_subtitle"
                           app:layout_constraintStart_toStartOf="parent"
                           app:layout_constraintEnd_toEndOf="parent"/>
@@ -1117,11 +1124,10 @@ jobs:
                           android:id="@+id/plt_hero_caption"
                           android:layout_width="0dp"
                           android:layout_height="wrap_content"
-                          android:text="●  OFFLINE READY     •     CUSTOMIZE YOUR GAME"
-                          android:textColor="#B8B8B8"
-                          android:textSize="10sp"
-                          android:letterSpacing="0.04"
-                          android:layout_marginTop="5dp"
+                          android:text="Choose a tool or jump back into your world."
+                          android:textColor="#D2D5DA"
+                          android:textSize="14sp"
+                          android:layout_marginTop="6dp"
                           app:layout_constraintTop_toBottomOf="@id/plt_hero_title"
                           app:layout_constraintStart_toStartOf="parent"
                           app:layout_constraintEnd_toEndOf="parent"/>
@@ -1152,16 +1158,18 @@ jobs:
                           android:id="@+id/custom_control_button"
                           style="@style/LauncherMenuButton.Universal"
                           android:layout_width="0dp"
-                          android:layout_height="104dp"
-                          android:layout_marginTop="22dp"
-                          android:layout_marginEnd="6dp"
+                          android:layout_height="112dp"
+                          android:layout_marginTop="26dp"
+                          android:layout_marginEnd="7dp"
                           android:background="@drawable/plt_dark_card"
-                          android:drawableTop="@drawable/ic_menu_custom_controls"
-                          android:drawablePadding="7dp"
+                          android:drawableTop="@android:drawable/ic_menu_view"
+                          android:drawableTint="#F2F4F7"
+                          android:drawablePadding="10dp"
                           android:gravity="center"
-                          android:text="Touch Controls\nCustomize layout"
+                          android:text="Touch Controls&#10;Edit your layout"
                           android:textColor="#FFFFFF"
-                          android:textSize="13sp"
+                          android:textSize="16sp"
+                          android:textStyle="bold"
                           app:layout_constraintTop_toBottomOf="@id/plt_hero_caption"
                           app:layout_constraintStart_toStartOf="parent"
                           app:layout_constraintEnd_toStartOf="@id/controller_button"/>
@@ -1169,16 +1177,18 @@ jobs:
                           android:id="@+id/controller_button"
                           style="@style/LauncherMenuButton.Universal"
                           android:layout_width="0dp"
-                          android:layout_height="104dp"
-                          android:layout_marginTop="22dp"
-                          android:layout_marginStart="6dp"
+                          android:layout_height="112dp"
+                          android:layout_marginTop="26dp"
+                          android:layout_marginStart="7dp"
                           android:background="@drawable/plt_dark_card"
-                          android:drawableTop="@drawable/ic_menu_custom_controls"
-                          android:drawablePadding="7dp"
+                          android:drawableTop="@android:drawable/ic_media_play"
+                          android:drawableTint="#F2F4F7"
+                          android:drawablePadding="10dp"
                           android:gravity="center"
-                          android:text="Controller\nSetup and remap"
+                          android:text="Controller&#10;Connect and remap"
                           android:textColor="#FFFFFF"
-                          android:textSize="13sp"
+                          android:textSize="16sp"
+                          android:textStyle="bold"
                           app:layout_constraintTop_toBottomOf="@id/plt_hero_caption"
                           app:layout_constraintStart_toEndOf="@id/custom_control_button"
                           app:layout_constraintEnd_toEndOf="parent"/>
@@ -1186,16 +1196,18 @@ jobs:
                           android:id="@+id/install_jar_button"
                           style="@style/LauncherMenuButton.Universal"
                           android:layout_width="0dp"
-                          android:layout_height="104dp"
-                          android:layout_marginTop="12dp"
-                          android:layout_marginEnd="6dp"
+                          android:layout_height="112dp"
+                          android:layout_marginTop="14dp"
+                          android:layout_marginEnd="7dp"
                           android:background="@drawable/plt_dark_card"
-                          android:drawableTop="@drawable/ic_menu_install_jar"
-                          android:drawablePadding="7dp"
+                          android:drawableTop="@android:drawable/ic_menu_add"
+                          android:drawableTint="#F2F4F7"
+                          android:drawablePadding="10dp"
                           android:gravity="center"
-                          android:text="Install JAR\nMods and loaders"
+                          android:text="Install JAR&#10;Mods and loaders"
                           android:textColor="#FFFFFF"
-                          android:textSize="13sp"
+                          android:textSize="16sp"
+                          android:textStyle="bold"
                           app:layout_constraintTop_toBottomOf="@id/custom_control_button"
                           app:layout_constraintStart_toStartOf="parent"
                           app:layout_constraintEnd_toStartOf="@id/open_files_button"/>
@@ -1203,16 +1215,18 @@ jobs:
                           android:id="@+id/open_files_button"
                           style="@style/LauncherMenuButton.Universal"
                           android:layout_width="0dp"
-                          android:layout_height="104dp"
-                          android:layout_marginTop="12dp"
-                          android:layout_marginStart="6dp"
+                          android:layout_height="112dp"
+                          android:layout_marginTop="14dp"
+                          android:layout_marginStart="7dp"
                           android:background="@drawable/plt_dark_card"
-                          android:drawableTop="@drawable/ic_folder"
-                          android:drawablePadding="7dp"
+                          android:drawableTop="@android:drawable/ic_menu_agenda"
+                          android:drawableTint="#F2F4F7"
+                          android:drawablePadding="10dp"
                           android:gravity="center"
-                          android:text="Game Files\nManage files"
+                          android:text="Game Files&#10;Browse game data"
                           android:textColor="#FFFFFF"
-                          android:textSize="13sp"
+                          android:textSize="16sp"
+                          android:textStyle="bold"
                           app:layout_constraintTop_toBottomOf="@id/controller_button"
                           app:layout_constraintStart_toEndOf="@id/install_jar_button"
                           app:layout_constraintEnd_toEndOf="parent"/>
@@ -1220,78 +1234,32 @@ jobs:
                           android:id="@+id/player_settings_button"
                           style="@style/LauncherMenuButton.Universal"
                           android:layout_width="0dp"
-                          android:layout_height="82dp"
-                          android:layout_marginTop="12dp"
+                          android:layout_height="66dp"
+                          android:layout_marginTop="14dp"
                           android:background="@drawable/plt_dark_card"
                           android:drawableStart="@android:drawable/ic_menu_preferences"
-                          android:drawablePadding="14dp"
+                          android:drawableTint="#FFFFFF"
+                          android:drawablePadding="16dp"
                           android:paddingStart="18dp"
                           android:gravity="center_vertical"
-                          android:text="Player Settings    ›\nProfile, memory and Java"
+                          android:text="Player Settings    ›"
                           android:textColor="#FFFFFF"
-                          android:textSize="13sp"
+                          android:textSize="16sp"
+                          android:textStyle="bold"
                           app:layout_constraintTop_toBottomOf="@id/install_jar_button"
                           app:layout_constraintStart_toStartOf="parent"
-                          app:layout_constraintEnd_toEndOf="parent"/>
-                      <TextView
-                          android:id="@+id/plt_tools_label"
-                          android:layout_width="wrap_content"
-                          android:layout_height="wrap_content"
-                          android:text="MORE OPTIONS"
-                          android:textColor="#8D8D8D"
-                          android:textSize="10sp"
-                          android:textStyle="bold"
-                          android:letterSpacing="0.12"
-                          android:layout_marginTop="18dp"
-                          app:layout_constraintTop_toBottomOf="@id/player_settings_button"
-                          app:layout_constraintStart_toStartOf="parent"/>
-                      <com.kdt.mcgui.LauncherMenuButton
-                          android:id="@+id/performance_button"
-                          style="@style/LauncherMenuButton.Universal"
-                          android:layout_width="0dp"
-                          android:layout_height="76dp"
-                          android:layout_marginTop="9dp"
-                          android:layout_marginEnd="6dp"
-                          android:background="@drawable/plt_dark_card"
-                          android:drawableStart="@android:drawable/ic_menu_manage"
-                          android:drawablePadding="12dp"
-                          android:paddingStart="14dp"
-                          android:gravity="center_vertical"
-                          android:text="Performance&#10;Graphics and memory"
-                          android:textColor="#FFFFFF"
-                          android:textSize="12sp"
-                          app:layout_constraintTop_toBottomOf="@id/plt_tools_label"
-                          app:layout_constraintStart_toStartOf="parent"
-                          app:layout_constraintEnd_toStartOf="@id/settings_button"/>
-                      <com.kdt.mcgui.LauncherMenuButton
-                          android:id="@+id/settings_button"
-                          style="@style/LauncherMenuButton.Universal"
-                          android:layout_width="0dp"
-                          android:layout_height="76dp"
-                          android:layout_marginTop="9dp"
-                          android:layout_marginStart="6dp"
-                          android:background="@drawable/plt_dark_card"
-                          android:drawableStart="@android:drawable/ic_menu_preferences"
-                          android:drawablePadding="12dp"
-                          android:paddingStart="14dp"
-                          android:gravity="center_vertical"
-                          android:text="App Settings&#10;Appearance and options"
-                          android:textColor="#FFFFFF"
-                          android:textSize="12sp"
-                          app:layout_constraintTop_toBottomOf="@id/plt_tools_label"
-                          app:layout_constraintStart_toEndOf="@id/performance_button"
                           app:layout_constraintEnd_toEndOf="parent"/>
                       <com.kdt.mcgui.LauncherMenuButton
                           android:id="@+id/share_logs_button"
                           style="@style/LauncherMenuButton.Universal"
                           android:layout_width="0dp"
                           android:layout_height="48dp"
-                          android:layout_marginTop="9dp"
+                          android:layout_marginTop="10dp"
                           android:background="@drawable/plt_dark_card"
                           android:text="Share Debug Logs"
-                          android:textColor="#FFFFFF"
-                          android:textSize="12sp"
-                          app:layout_constraintTop_toBottomOf="@id/performance_button"
+                          android:textColor="#E5E8ED"
+                          android:textSize="14sp"
+                          app:layout_constraintTop_toBottomOf="@id/player_settings_button"
                           app:layout_constraintStart_toStartOf="parent"
                           app:layout_constraintEnd_toEndOf="parent"/>
                   </androidx.constraintlayout.widget.ConstraintLayout>
@@ -1299,7 +1267,7 @@ jobs:
               <com.kdt.mcgui.mcVersionSpinner
                   android:id="@+id/mc_version_spinner"
                   android:layout_width="0dp"
-                  android:layout_height="54dp"
+                  android:layout_height="58dp"
                   android:layout_marginStart="16dp"
                   android:layout_marginEnd="16dp"
                   android:background="@drawable/plt_dark_card"
@@ -1310,8 +1278,9 @@ jobs:
                   android:id="@+id/edit_profile_button"
                   android:layout_width="48dp"
                   android:layout_height="48dp"
-                  android:background="?android:attr/selectableItemBackground"
+                  android:background="?android:attr/selectableItemBackgroundBorderless"
                   android:src="@drawable/ic_edit_profile"
+                  android:tint="#FFFFFF"
                   app:layout_constraintEnd_toEndOf="@id/mc_version_spinner"
                   app:layout_constraintTop_toTopOf="@id/mc_version_spinner"
                   app:layout_constraintBottom_toBottomOf="@id/mc_version_spinner"/>
@@ -1319,21 +1288,21 @@ jobs:
                   android:id="@+id/_background_display_view"
                   android:layout_width="match_parent"
                   android:layout_height="0dp"
-                  android:background="#080808"
+                  android:background="#080A0D"
                   android:translationZ="-1dp"
                   app:layout_constraintTop_toTopOf="@id/mc_version_spinner"
                   app:layout_constraintBottom_toBottomOf="parent"/>
               <com.kdt.mcgui.MineButton
                   android:id="@+id/play_button"
                   android:layout_width="match_parent"
-                  android:layout_height="62dp"
+                  android:layout_height="64dp"
                   android:layout_marginHorizontal="16dp"
                   android:layout_marginBottom="14dp"
-                  android:backgroundTint="#F2F2F2"
+                  android:backgroundTint="#F5F6F8"
                   android:text="▶   PLAY"
-                  android:textColor="#080808"
+                  android:textColor="#080A0D"
                   android:textStyle="bold"
-                  android:textSize="19sp"
+                  android:textSize="20sp"
                   app:layout_constraintBottom_toBottomOf="parent"/>
           </androidx.constraintlayout.widget.ConstraintLayout>
           """)
@@ -1341,9 +1310,9 @@ jobs:
           card_drawable = res_root / "drawable/plt_dark_card.xml"
           card_drawable.write_text("""<?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-              <solid android:color="#F0141414"/>
-              <stroke android:width="1dp" android:color="#FF292929"/>
-              <corners android:radius="18dp"/>
+              <solid android:color="#A612171D"/>
+              <stroke android:width="1dp" android:color="#66FFFFFF"/>
+              <corners android:radius="16dp"/>
           </shape>
           """)
           # Subtle animated snowfall, drawn behind the interactive launcher content.
@@ -1352,27 +1321,37 @@ jobs:
           import android.content.Context;
           import android.graphics.Canvas;
           import android.graphics.Paint;
+          import android.graphics.Path;
+          import android.graphics.LinearGradient;
+          import android.graphics.Shader;
           import android.view.View;
           import android.os.Handler;
           import android.os.Looper;
           import java.util.Random;
           public final class SnowfallView extends View {
-              private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-              private final Random random = new Random(17);
-              private final float[] x = new float[58], y = new float[58], radius = new float[58], speed = new float[58];
+              private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Random random = new Random(24);
+              private final float[] x = new float[64], y = new float[64], r = new float[64], v = new float[64];
               private final Handler handler = new Handler(Looper.getMainLooper());
-              private final Runnable frame = new Runnable() { public void run() { invalidate(); handler.postDelayed(this, 34); } };
-              public SnowfallView(Context context) {
-                  super(context); setClickable(false); setFocusable(false);
-                  for (int i=0;i<x.length;i++) { x[i]=random.nextFloat(); y[i]=random.nextFloat(); radius[i]=1f+random.nextFloat()*2f; speed[i]=0.0015f+random.nextFloat()*0.004f; }
-                  paint.setColor(0x99FFFFFF);
+              private final Runnable frame = new Runnable(){ public void run(){ invalidate(); handler.postDelayed(this,40); }};
+              public SnowfallView(Context c){ super(c); setClickable(false); setFocusable(false);
+                  for(int i=0;i<x.length;i++){x[i]=random.nextFloat();y[i]=random.nextFloat()*0.62f;r[i]=0.7f+random.nextFloat()*1.7f;v[i]=0.0009f+random.nextFloat()*0.0024f;}
               }
-              protected void onAttachedToWindow() { super.onAttachedToWindow(); handler.post(frame); }
-              protected void onDetachedFromWindow() { handler.removeCallbacks(frame); super.onDetachedFromWindow(); }
-              protected void onDraw(Canvas c) {
-                  super.onDraw(c); float w=getWidth(), h=getHeight();
-                  for (int i=0;i<x.length;i++) { y[i]+=speed[i]; x[i]+=(float)Math.sin((y[i]+i)*8f)*0.00035f; if(y[i]>1.02f){y[i]=-0.02f;x[i]=random.nextFloat();}
-                      c.drawCircle(x[i]*w,y[i]*h,radius[i],paint); }
+              protected void onAttachedToWindow(){super.onAttachedToWindow();handler.post(frame);}
+              protected void onDetachedFromWindow(){handler.removeCallbacks(frame);super.onDetachedFromWindow();}
+              protected void onDraw(Canvas c){
+                  super.onDraw(c); float w=getWidth(),h=getHeight();
+                  p.setShader(new LinearGradient(0,0,0,h*0.58f,0x88333D4A,0x00080A0D,Shader.TileMode.CLAMP));
+                  c.drawRect(0,0,w,h*0.64f,p); p.setShader(null);
+                  p.setColor(0xFF101820); Path back=new Path(); back.moveTo(0,h*0.52f);
+                  for(int i=0;i<=16;i++){float xx=w*i/16f;float yy=h*(0.34f+0.07f*(float)Math.abs(Math.sin(i*1.7)));back.lineTo(xx,yy);}
+                  back.lineTo(w,h*0.74f);back.lineTo(0,h*0.74f);back.close();c.drawPath(back,p);
+                  p.setColor(0xFF080D12); Path front=new Path();front.moveTo(0,h*0.64f);
+                  for(int i=0;i<=22;i++){float xx=w*i/22f;float yy=h*(0.48f+0.08f*(float)Math.abs(Math.sin(i*1.15+0.7)));front.lineTo(xx,yy);}
+                  front.lineTo(w,h*0.83f);front.lineTo(0,h*0.83f);front.close();c.drawPath(front,p);
+                  p.setColor(0x99FFFFFF);
+                  for(int i=0;i<x.length;i++){y[i]+=v[i];x[i]+=(float)Math.sin((y[i]+i)*7f)*0.00022f;if(y[i]>0.66f){y[i]=-0.02f;x[i]=random.nextFloat();}
+                      c.drawCircle(x[i]*w,y[i]*h,r[i],p);}
               }
           }
           """)
