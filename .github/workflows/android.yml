@@ -1517,7 +1517,9 @@ jobs:
               )
               jre_utils_file.write_text(jre_utils)
 
-          # Optional compact in-game FPS overlay.\n          # Count EGL swaps directly so readings can exceed display refresh rate.\n          main_file = root / "MainActivity.java"
+          # Optional compact in-game FPS overlay.
+          # Count EGL swaps directly so readings can exceed display refresh rate.
+          main_file = root / "MainActivity.java"
           main = main_file.read_text()
           def add_import(source, anchor, value):
               if value not in source:
