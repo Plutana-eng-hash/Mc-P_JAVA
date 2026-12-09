@@ -1827,29 +1827,29 @@ jobs:
               control_button = control_button[:touch_method] + modifier_method + control_button[touch_method:]
 
           control_button, down_count = re.subn(
-              r"if\\s*\\(!getProperties\\(\\)\\.isToggle\\)\\s*sendKeyPresses\\(true\\);",
-              "if (!getProperties().isToggle || isPltMomentaryModifier()) sendKeyPresses(true);\\n"
+              r"if\s*\(!getProperties\(\)\.isToggle\)\s*sendKeyPresses\(true\);",
+              "if (!getProperties().isToggle || isPltMomentaryModifier()) sendKeyPresses(true);\n"
               "                          if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);",
               control_button, count=1
           )
           control_button, up_count = re.subn(
-              r"if\\s*\\(mLookGestureStarted\\s*&&\\s*!getProperties\\(\\)\\.isToggle\\)\\s*\\{\\s*sendKeyPresses\\(false\\);\\s*\\}\\s*else if\\s*\\(!mLookGestureStarted\\s*&&\\s*!triggerToggle\\(\\)\\)\\s*\\{\\s*sendKeyPresses\\(false\\);\\s*\\}",
-              "if (isPltMomentaryModifier()) {\\n"
-              "                                  sendKeyPresses(false);\\n"
-              "                              } else if (mLookGestureStarted && !getProperties().isToggle) {\\n"
-              "                                  sendKeyPresses(false);\\n"
-              "                              } else if (!mLookGestureStarted && !triggerToggle()) {\\n"
-              "                                  sendKeyPresses(false);\\n"
+              r"if\s*\(mLookGestureStarted\s*&&\s*!getProperties\(\)\.isToggle\)\s*\{\s*sendKeyPresses\(false\);\s*\}\s*else if\s*\(!mLookGestureStarted\s*&&\s*!triggerToggle\(\)\)\s*\{\s*sendKeyPresses\(false\);\s*\}",
+              "if (isPltMomentaryModifier()) {\n"
+              "                                  sendKeyPresses(false);\n"
+              "                              } else if (mLookGestureStarted && !getProperties().isToggle) {\n"
+              "                                  sendKeyPresses(false);\n"
+              "                              } else if (!mLookGestureStarted && !triggerToggle()) {\n"
+              "                                  sendKeyPresses(false);\n"
               "                              }",
               control_button, count=1
           )
           control_button, pointer_count = re.subn(
-              r"if\\s*\\(mActivePointerId\\s*!=\\s*MotionEvent\\.INVALID_POINTER_ID\\s*&&\\s*!getProperties\\(\\)\\.isToggle\\)\\s*\\{",
+              r"if\s*\(mActivePointerId\s*!=\s*MotionEvent\.INVALID_POINTER_ID\s*&&\s*!getProperties\(\)\.isToggle\)\s*\{",
               "if (mActivePointerId != MotionEvent.INVALID_POINTER_ID && (!getProperties().isToggle || isPltMomentaryModifier())) {",
               control_button, count=1
           )
           control_button, cancel_count = re.subn(
-              r"if\\s*\\(mActivePointerId\\s*!=\\s*MotionEvent\\.INVALID_POINTER_ID\\s*&&\\s*!getProperties\\(\\)\\.isToggle\\)\\s*\\{",
+              r"if\s*\(mActivePointerId\s*!=\s*MotionEvent\.INVALID_POINTER_ID\s*&&\s*!getProperties\(\)\.isToggle\)\s*\{",
               "if (mActivePointerId != MotionEvent.INVALID_POINTER_ID && (!getProperties().isToggle || isPltMomentaryModifier())) {",
               control_button, count=1
           )
@@ -1858,7 +1858,7 @@ jobs:
                                (down_count, up_count, pointer_count, cancel_count))
           control_button = control_button.replace(
               "mActivePointerId = MotionEvent.INVALID_POINTER_ID;",
-              "if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);\\n"
+              "if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);\n"
               "                          mActivePointerId = MotionEvent.INVALID_POINTER_ID;"
           )
           control_button_file.write_text(control_button)
