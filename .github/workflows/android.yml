@@ -2178,12 +2178,12 @@ jobs:
                   status = label("Choose a skin below or import a PNG.", 12, false); previewCard.addView(status);
                   addGap(root, 10);
                   LinearLayout actions = new LinearLayout(requireContext());
-                  Button import = action("Import PNG"); Button save = action("Save to library"); Button apply = action("Apply to account");
-                  actions.addView(import, new LinearLayout.LayoutParams(0, dp(46), 1));
+                  Button importButton = action("Import PNG"); Button save = action("Save to library"); Button apply = action("Apply to account");
+                  actions.addView(importButton, new LinearLayout.LayoutParams(0, dp(46), 1));
                   LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(46), 1); sp.leftMargin = dp(6); actions.addView(save, sp);
                   LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, dp(46), 1); ap.leftMargin = dp(6); actions.addView(apply, ap);
                   previewCard.addView(actions);
-                  import.setOnClickListener(v -> importSkin.launch(new String[]{"image/png"}));
+                  importButton.setOnClickListener(v -> importSkin.launch(new String[]{"image/png"}));
                   save.setOnClickListener(v -> saveSelected());
                   apply.setOnClickListener(v -> uploadSelected());
           
