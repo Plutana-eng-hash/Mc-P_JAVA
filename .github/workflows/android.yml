@@ -21,6 +21,25 @@ jobs:
           path: runtime-source
           submodules: recursive
           fetch-depth: 1
+      - name: Checkout OfflineSkinInjector
+        uses: actions/checkout@v4
+        with:
+          repository: NaivG/OfflineSkinInjector
+          ref: master
+          path: offlineskininjector-source
+      - name: Build vanilla offline skin agent
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Package vanilla offline skin agent
+        shell: bash
+        run: |
+          chmod +x offlineskininjector-source/gradlew
+          ./offlineskininjector-source/gradlew -p offlineskininjector-source --no-daemon :app:shadowJar
+          mkdir -p runtime-source/app_pojavlauncher/src/main/assets
+          cp offlineskininjector-source/app/build/libs/offlineskininjector.jar runtime-source/app_pojavlauncher/src/main/assets/offlineskininjector.jar
+          cp offlineskininjector-source/LICENSE runtime-source/app_pojavlauncher/src/main/assets/OFFLINESKININJECTOR_LICENSE.txt
       - name: Enable Local Account without Microsoft sign-in
         shell: bash
         run: |
@@ -2597,6 +2616,86 @@ jobs:
                                                               'app:layout_constraintTop_toBottomOf="@id/skin_library_button"', 1)
                   layout = layout[:controller_start] + controller_block + layout[controller_end:]
                   layout_file.write_text(layout)
+          # Add vanilla 1.16.5 offline skin support through the Authlib Java agent.
+          launch_java_file = root / "JavaGUILauncherActivity.java"
+          launch_java = launch_java_file.read_text()
+          launch_anchor = """            if(modFile != null) {
+                          javaArgList.add("-jar");
+                          javaArgList.add(modFile.getAbsolutePath());
+                      }
+
+                      Logger.appendToLog("Info: Java arguments: " + Arrays.toString(javaArgList.toArray(new String[0])));"""
+          launch_replacement = """            if(modFile != null) {
+                          javaArgList.add("-jar");
+                          javaArgList.add(modFile.getAbsolutePath());
+                      }
+                      appendPltOfflineSkinAgentArgs(javaArgList);
+
+                      Logger.appendToLog("Info: Java arguments: " + Arrays.toString(javaArgList.toArray(new String[0])));"""
+          if launch_anchor not in launch_java:
+              raise SystemExit("Could not locate Java runtime argument insertion point")
+          if "appendPltOfflineSkinAgentArgs" not in launch_java:
+              launch_java = launch_java.replace(launch_anchor, launch_replacement, 1)
+              helper = '''
+              private void appendPltOfflineSkinAgentArgs(List<String> args) throws Exception {
+                  MinecraftAccount account = PojavProfile.getCurrentProfileContent(this, null);
+                  if (account == null || !account.isLocal()) return;
+                  String version = account.selectedVersion == null ? "" : account.selectedVersion;
+                  if (!(version.equals("1.16.5") || version.startsWith("1.16.5-"))) return;
+                  android.content.SharedPreferences prefs = getSharedPreferences("plt_skins", MODE_PRIVATE);
+                  if (!prefs.getBoolean("offline_skin_agent_enabled", false)) return;
+                  java.io.File skin = new java.io.File(getFilesDir(), "skins/selected-skin.png");
+                  if (!skin.isFile()) return;
+                  java.io.File agent = new java.io.File(getFilesDir(), "offlineskininjector.jar");
+                  if (!agent.isFile()) {
+                      try (java.io.InputStream in = getAssets().open("offlineskininjector.jar");
+                           java.io.FileOutputStream out = new java.io.FileOutputStream(agent)) {
+                          byte[] buffer = new byte[8192]; int count;
+                          while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                      }
+                  }
+                  args.add("-javaagent:" + agent.getAbsolutePath());
+                  args.add("-Dofflineskininjector.skin=" + skin.getAbsolutePath());
+                  args.add("-Dofflineskininjector.mode=self");
+                  args.add("-Dofflineskininjector.model=" + prefs.getString("selected_variant", "auto"));
+                  args.add("-Dofflineskininjector.name=" + account.username);
+                  args.add("-Dofflineskininjector.debug=true");
+              }
+
+'''
+              marker = "    public void launchJavaRuntime(Runtime runtime, File modFile, List<String> javaArgs) {"
+              if marker not in launch_java: raise SystemExit("Could not locate launchJavaRuntime helper insertion point")
+              launch_java = launch_java.replace(marker, helper + marker, 1)
+              launch_java_file.write_text(launch_java)
+
+          # Replace the previous vanilla rejection with a persistent local-agent path for 1.16.5.
+          skin_anchor = '''                          if (loader.isEmpty()) throw new IOException("This Minecraft profile is vanilla. Local in-game skins need a compatible client skin mod; choose a Forge, Fabric, NeoForge or Quilt profile first.");'''
+          skin_replacement = '''                          if (loader.isEmpty() && (versionId.equals("1.16.5") || versionId.startsWith("1.16.5-") || "1.16.5".equals(metadata.optString("id")))) {
+                              File appSkins = new File(requireContext().getFilesDir(), "skins");
+                              if (!appSkins.exists() && !appSkins.mkdirs()) throw new IOException("Cannot create Plt-JAVA skin storage.");
+                              File activeSkin = new File(appSkins, "selected-skin.png");
+                              try (InputStream in = new java.io.FileInputStream(source); FileOutputStream out = new FileOutputStream(activeSkin)) {
+                                  byte[] b = new byte[8192]; int n; while ((n=in.read(b))!=-1) out.write(b,0,n);
+                              }
+                              Bitmap check = BitmapFactory.decodeFile(activeSkin.getAbsolutePath());
+                              if (check == null || !((check.getWidth()==64 && check.getHeight()==64) || (check.getWidth()==64 && check.getHeight()==32))) {
+                                  throw new IOException("Skin must be a valid 64×64 or 64×32 PNG.");
+                              }
+                              requireContext().getSharedPreferences("plt_skins", 0).edit()
+                                  .putString("selected_name", selectedName).putString("selected_file", activeSkin.getAbsolutePath())
+                                  .putString("selected_variant", variant).putString("applied_username", playerName)
+                                  .putString("applied_version", versionId).putBoolean("offline_skin_agent_enabled", true).apply();
+                              main.post(() -> {
+                                  if (!isAdded()) return;
+                                  status.setText("Applied to Vanilla 1.16.5 · saved for future launches. Fully restart Minecraft to load the skin.");
+                                  Toast.makeText(requireContext(), "Vanilla 1.16.5 skin saved and enabled.", Toast.LENGTH_LONG).show();
+                              });
+                              return;
+                          }
+                          if (loader.isEmpty()) throw new IOException("Vanilla offline skin injection is currently supported for Minecraft 1.16.5. Other vanilla versions are not enabled yet.");'''
+          if skin_anchor not in s:
+              raise SystemExit("Could not locate vanilla skin rejection line")
+          s=s.replace(skin_anchor,skin_replacement,1)
           PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
