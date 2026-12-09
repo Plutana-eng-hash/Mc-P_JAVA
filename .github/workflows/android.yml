@@ -274,6 +274,9 @@ jobs:
                   style="@style/LauncherMenuButton.Universal"
                   android:layout_width="match_parent"
                   android:drawableStart="@drawable/plt_controller_icon"
+                  android:drawablePadding="4dp"
+                  android:paddingStart="8dp"
+                  android:paddingEnd="8dp"
                   android:text="Controller mapping"
                   app:layout_constraintTop_toTopOf="parent" />
 
