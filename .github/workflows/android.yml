@@ -233,7 +233,7 @@ jobs:
           menu = menu.replace('        Button mCustomControlButton = view.findViewById(R.id.custom_control_button);',
                               '        Button mControllerButton = view.findViewById(R.id.controller_button);\n        Button mCustomControlButton = view.findViewById(R.id.custom_control_button);')
           menu = menu.replace('        mCustomControlButton.setOnClickListener(v -> startActivity(new Intent(requireContext(), CustomControlsActivity.class)));',
-                              '        mControllerButton.setOnClickListener(v -> Tools.swapFragment(requireActivity(), GamepadMapperFragment.class, GamepadMapperFragment.TAG, null));\n        mCustomControlButton.setOnClickListener(v -> startActivity(new Intent(requireContext(), CustomControlsActivity.class)));')
+                              '        mControllerButton.setClickable(true);\n        mControllerButton.setFocusable(true);\n        mControllerButton.bringToFront();\n        mControllerButton.setOnClickListener(v -> Tools.swapFragment(requireActivity(), GamepadMapperFragment.class, GamepadMapperFragment.TAG, null));\n        mCustomControlButton.setOnClickListener(v -> startActivity(new Intent(requireContext(), CustomControlsActivity.class)));')
           if 'R.id.discord_button' in menu or 'mDiscordButton' in menu:
               raise SystemExit("Discord button Java reference was not fully removed")
           if 'R.id.controller_button' not in menu:
@@ -1808,6 +1808,60 @@ jobs:
 
           """
           control_button = control_button[:start] + reliable_touch + control_button[end:]
+
+          # Shift is a momentary keyboard modifier, not a tap-toggle. Keep its
+          # GLFW key down for the full finger contact and prevent parent views
+          # from cancelling the gesture before ACTION_UP.
+          control_button = control_button.replace(
+              "                              if (!getProperties().isToggle) sendKeyPresses(true);",
+              """                              boolean shiftControl = false;
+                                          for (int code : getProperties().keycodes) {
+                                              if (code == 340 || code == 344) shiftControl = true;
+                                          }
+                                          if (!getProperties().isToggle || shiftControl) sendKeyPresses(true);
+                                          if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);""",
+              1
+          )
+          control_button = control_button.replace(
+              """                              if (mLookGestureStarted && !getProperties().isToggle) {
+                                          sendKeyPresses(false);
+                                      } else if (!mLookGestureStarted && !triggerToggle()) {
+                                          sendKeyPresses(false);
+                                      }""",
+              """                              boolean shiftControl = false;
+                                          for (int code : getProperties().keycodes) {
+                                              if (code == 340 || code == 344) shiftControl = true;
+                                          }
+                                          if (shiftControl) {
+                                              sendKeyPresses(false);
+                                          } else if (mLookGestureStarted && !getProperties().isToggle) {
+                                              sendKeyPresses(false);
+                                          } else if (!mLookGestureStarted && !triggerToggle()) {
+                                              sendKeyPresses(false);
+                                          }
+                                          if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);""",
+              1
+          )
+          control_button = control_button.replace(
+              "                          if (mActivePointerId != MotionEvent.INVALID_POINTER_ID && !getProperties().isToggle) {",
+              """                          boolean shiftControl = false;
+                                      for (int code : getProperties().keycodes) {
+                                          if (code == 340 || code == 344) shiftControl = true;
+                                      }
+                                      if (mActivePointerId != MotionEvent.INVALID_POINTER_ID && (!getProperties().isToggle || shiftControl)) {""",
+              1
+          )
+          control_button = control_button.replace(
+              "                          mActivePointerId = MotionEvent.INVALID_POINTER_ID;\n                          mLookGestureStarted = false;\n                          mIsPointerOutOfBounds = false;\n                          setPressed(false);",
+              """                          if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
+                                      mActivePointerId = MotionEvent.INVALID_POINTER_ID;
+                                      mLookGestureStarted = false;
+                                      mIsPointerOutOfBounds = false;
+                                      setPressed(false);""",
+              1
+          )
+          if "requestDisallowInterceptTouchEvent(true)" not in control_button or "if (shiftControl) {" not in control_button:
+              raise SystemExit("Could not apply reliable momentary Shift handling")
           control_button_file.write_text(control_button)
 
           # Optional in-game touch-button appearance. Default is deliberately the
