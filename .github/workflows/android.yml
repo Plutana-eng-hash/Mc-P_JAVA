@@ -1817,10 +1817,10 @@ jobs:
                   raise SystemExit("Could not locate ControlButton paint fields")
               control_button = control_button.replace(
                   paint_marker,
-                  paint_marker + "\\n    private final Paint mPltGlassPaint = new Paint(Paint.ANTI_ALIAS_FLAG);",
+                  paint_marker + "\n    private final Paint mPltGlassPaint = new Paint(Paint.ANTI_ALIAS_FLAG);",
                   1
               )
-          draw_pattern = r"(?s)    @Override\\s+    protected void onDraw\\(Canvas canvas\\) \\{.*?\\n    \\}"
+          draw_pattern = r"(?s)    @Override\s+    protected void onDraw\(Canvas canvas\) \{.*?\n    \}"
           glass_draw = """    @Override
               protected void onDraw(Canvas canvas) {
                   boolean glassStyle = "glass".equals(
