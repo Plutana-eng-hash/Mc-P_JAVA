@@ -241,6 +241,44 @@ jobs:
           menu_file.write_text(menu)
 
           res_root = root.parents[3] / "res"
+          # Custom hollow Minecraft player-skin icon for the Skin Studio shortcut.
+          (res_root / "drawable/plt_skin_icon.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7"
+                  android:strokeLineCap="square" android:strokeLineJoin="round"
+                  android:pathData="M8,2.8 L16,2.8 L18.2,5 L18.2,9.5 L16.5,11.2 L16.5,21 L7.5,21 L7.5,11.2 L5.8,9.5 L5.8,5 Z M8,2.8 L8,7.2 L16,7.2 L16,2.8 M8,11.2 L16,11.2 M7.5,15.5 L4.2,15.5 L4.2,10.5 M16.5,15.5 L19.8,15.5 L19.8,10.5"/>
+          </vector>
+          """)
+          # Keep menu labels compact and prevent clipping on narrow phones.
+          for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launcher.xml"):
+              layout_file = res_root / layout_name
+              layout = layout_file.read_text()
+              compact_labels = {
+                  "skin_library_button": ("@drawable/plt_skin_icon", "Skins"),
+                  "controller_button": ("@drawable/plt_controller_icon", "Controller"),
+                  "custom_control_button": ("@drawable/ic_menu_custom_controls", "Touch"),
+                  "install_jar_button": (None, "Install JAR"),
+                  "open_directory_button": (None, "Game Files"),
+              }
+              for view_id, (icon, title) in compact_labels.items():
+                  match = re.search(r'(<com\\.kdt\\.mcgui\\.LauncherMenuButton\\s+android:id="@\\+id/' + view_id + r'".*?)(?=\\s*/>)', layout, re.S)
+                  if match:
+                      block = match.group(1)
+                      block = re.sub(r'android:text="[^"]*"', 'android:text="' + title + '"', block)
+                      if icon:
+                          if 'android:drawableStart=' in block:
+                              block = re.sub(r'android:drawableStart="[^"]*"', 'android:drawableStart="' + icon + '"', block)
+                          else:
+                              block += '\\n    android:drawableStart="' + icon + '"'
+                      if 'android:maxLines=' not in block:
+                          block += '\\n    android:maxLines="1"'
+                      if 'android:ellipsize=' not in block:
+                          block += '\\n    android:ellipsize="end"'
+                      if 'android:textSize=' not in block:
+                          block += '\\n    android:textSize="12sp"'
+                      layout = layout[:match.start(1)] + block + layout[match.end(1):]
+              layout_file.write_text(layout)
           # Dark, monochrome Minecraft snowy-taiga background with a strong
           # black scrim so labels remain legible on small phone screens.
           bg_dir = res_root / "drawable-nodpi"
