@@ -262,7 +262,7 @@ jobs:
                   "open_directory_button": (None, "Game Files"),
               }
               for view_id, (icon, title) in compact_labels.items():
-                  match = re.search(r'(<com\\.kdt\\.mcgui\\.LauncherMenuButton\\s+android:id="@\\+id/' + view_id + r'".*?)(?=\\s*/>)', layout, re.S)
+                  match = re.search(r'(<com\.kdt\.mcgui\.LauncherMenuButton\s+android:id="@\+id/' + view_id + r'".*?)(?=\s*/>)', layout, re.S)
                   if match:
                       block = match.group(1)
                       block = re.sub(r'android:text="[^"]*"', 'android:text="' + title + '"', block)
@@ -2184,7 +2184,7 @@ jobs:
               @Nullable @Override public View onCreateView(@NonNull android.view.LayoutInflater inflater,
                       @Nullable ViewGroup container, @Nullable Bundle state) {
                   ScrollView scroll = new ScrollView(requireContext());
-                  scroll.setFillViewport(true); scroll.setBackgroundColor(0xFF090909);
+                  scroll.setFillViewport(true); scroll.setBackgroundResource(R.drawable.plt_minecraft_background);
                   root = new LinearLayout(requireContext()); root.setOrientation(LinearLayout.VERTICAL);
                   root.setPadding(dp(16), dp(18), dp(16), dp(28)); scroll.addView(root);
                   root.addView(label("SKIN STUDIO", 25, true));
@@ -2209,11 +2209,11 @@ jobs:
                   LinearLayout previewCard = new LinearLayout(requireContext());
                   previewCard.setOrientation(LinearLayout.VERTICAL); previewCard.setPadding(dp(14), dp(14), dp(14), dp(14));
                   previewCard.setBackground(panel(0xFF151515, 0xFF555555));
-                  root.addView(previewCard);
+                  boolean wideLayout = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;\n                  LinearLayout content = new LinearLayout(requireContext());\n                  content.setOrientation(wideLayout ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);\n                  root.addView(content, new LinearLayout.LayoutParams(-1, -2));\n                  content.addView(previewCard, wideLayout ? new LinearLayout.LayoutParams(0, -2, 1f) : new LinearLayout.LayoutParams(-1, -2));
                   previewCard.addView(label("SELECTED SKIN", 11, true));
                   preview = new ImageView(requireContext()); preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
                   preview.setBackground(panel(0xFF090909, 0xFF333333));
-                  LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, dp(220)); pp.topMargin = dp(8); previewCard.addView(preview, pp);
+                  LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, dp(wideLayout ? 150 : 220)); pp.topMargin = dp(8); previewCard.addView(preview, pp);
                   selectedTitle = label(selectedName, 18, true); LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2); tp.topMargin = dp(8); previewCard.addView(selectedTitle, tp);
                   status = label("Choose a skin below or import a PNG.", 12, false); previewCard.addView(status);
                   addGap(root, 10);
@@ -2247,12 +2247,12 @@ jobs:
                   Button fav = action(favoritesOnly ? "All skins" : "Favorites");
                   filter.addView(fav, new LinearLayout.LayoutParams(dp(112), dp(42)));
                   fav.setOnClickListener(v -> { favoritesOnly = !favoritesOnly; fav.setText(favoritesOnly ? "All skins" : "Favorites"); renderCatalog(); });
-                  root.addView(filter);
-                  root.addView(label("Community skins by Mosaicary · 64px Java-compatible skins", 11, false));
+                  LinearLayout catalogColumn = new LinearLayout(requireContext());\n                  catalogColumn.setOrientation(LinearLayout.VERTICAL);\n                  LinearLayout.LayoutParams catalogParams = wideLayout ? new LinearLayout.LayoutParams(0, -2, 1f) : new LinearLayout.LayoutParams(-1, -2);\n                  catalogParams.leftMargin = wideLayout ? dp(10) : 0;\n                  content.addView(catalogColumn, catalogParams);\n                  catalogColumn.addView(filter);
+                  catalogColumn.addView(label("Community skins by Mosaicary · 64px Java-compatible skins", 11, false));
                   addGap(root, 8);
-                  grid = new LinearLayout(requireContext()); grid.setOrientation(LinearLayout.VERTICAL); root.addView(grid);
+                  grid = new LinearLayout(requireContext()); grid.setOrientation(LinearLayout.VERTICAL); catalogColumn.addView(grid);
                   Button more = action("Load more skins");
-                  LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, dp(48)); mp.topMargin = dp(12); root.addView(more, mp);
+                  LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, dp(48)); mp.topMargin = dp(12); catalogColumn.addView(more, mp);
                   more.setOnClickListener(v -> { page++; fetchCatalog(false); });
                   loadCatalog(true);
                   return scroll;
