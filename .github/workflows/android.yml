@@ -1429,8 +1429,10 @@ jobs:
           if grid_marker not in home_layout:
               raise SystemExit("Could not find launcher shortcut grid insertion point")
           grid_pos = home_layout.index(grid_marker)
-          grid_line_start = home_layout.rfind("\n", 0, grid_pos) + 1
-          home_layout = home_layout[:grid_line_start] + hero_block + home_layout[grid_line_start:]
+          grid_tag_start = home_layout.rfind("<", 0, grid_pos)
+          if grid_tag_start < 0 or not home_layout.startswith("<LinearLayout", grid_tag_start):
+              raise SystemExit("Could not locate the opening tag for the launcher shortcut grid")
+          home_layout = home_layout[:grid_tag_start] + hero_block + home_layout[grid_tag_start:]
           grid_start = home_layout.index(grid_marker)
           grid_tail = home_layout[grid_start:]
           grid_tail = grid_tail.replace(
