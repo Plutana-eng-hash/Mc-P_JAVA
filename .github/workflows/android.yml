@@ -1809,59 +1809,58 @@ jobs:
           """
           control_button = control_button[:start] + reliable_touch + control_button[end:]
 
-          # Shift is a momentary keyboard modifier, not a tap-toggle. Keep its
-          # GLFW key down for the full finger contact and prevent parent views
-          # from cancelling the gesture before ACTION_UP.
-          control_button = control_button.replace(
-              "                              if (!getProperties().isToggle) sendKeyPresses(true);",
-              """                              boolean shiftControl = false;
-                                          for (int code : getProperties().keycodes) {
-                                              if (code == 340 || code == 344) shiftControl = true;
-                                          }
-                                          if (!getProperties().isToggle || shiftControl) sendKeyPresses(true);
-                                          if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);""",
-              1
+          # Treat Shift (GLFW left/right Shift) as a momentary hold even
+          # though the stock layout marks it as a toggle button.
+          modifier_method = """
+              private boolean isPltMomentaryModifier() {
+                  for (int code : getProperties().keycodes) {
+                      if (code == 340 || code == 344) return true;
+                  }
+                  return false;
+              }
+
+          """
+          if "isPltMomentaryModifier()" not in control_button:
+              touch_method = control_button.find("public boolean onTouchEvent(MotionEvent event)")
+              if touch_method < 0:
+                  raise SystemExit("Could not find ControlButton touch handler")
+              control_button = control_button[:touch_method] + modifier_method + control_button[touch_method:]
+
+          control_button, down_count = re.subn(
+              r"if\\s*\\(!getProperties\\(\\)\\.isToggle\\)\\s*sendKeyPresses\\(true\\);",
+              "if (!getProperties().isToggle || isPltMomentaryModifier()) sendKeyPresses(true);\\n"
+              "                          if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);",
+              control_button, count=1
           )
-          control_button = control_button.replace(
-              """                              if (mLookGestureStarted && !getProperties().isToggle) {
-                                          sendKeyPresses(false);
-                                      } else if (!mLookGestureStarted && !triggerToggle()) {
-                                          sendKeyPresses(false);
-                                      }""",
-              """                              boolean shiftControl = false;
-                                          for (int code : getProperties().keycodes) {
-                                              if (code == 340 || code == 344) shiftControl = true;
-                                          }
-                                          if (shiftControl) {
-                                              sendKeyPresses(false);
-                                          } else if (mLookGestureStarted && !getProperties().isToggle) {
-                                              sendKeyPresses(false);
-                                          } else if (!mLookGestureStarted && !triggerToggle()) {
-                                              sendKeyPresses(false);
-                                          }
-                                          if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);""",
-              1
+          control_button, up_count = re.subn(
+              r"if\\s*\\(mLookGestureStarted\\s*&&\\s*!getProperties\\(\\)\\.isToggle\\)\\s*\\{\\s*sendKeyPresses\\(false\\);\\s*\\}\\s*else if\\s*\\(!mLookGestureStarted\\s*&&\\s*!triggerToggle\\(\\)\\)\\s*\\{\\s*sendKeyPresses\\(false\\);\\s*\\}",
+              "if (isPltMomentaryModifier()) {\\n"
+              "                                  sendKeyPresses(false);\\n"
+              "                              } else if (mLookGestureStarted && !getProperties().isToggle) {\\n"
+              "                                  sendKeyPresses(false);\\n"
+              "                              } else if (!mLookGestureStarted && !triggerToggle()) {\\n"
+              "                                  sendKeyPresses(false);\\n"
+              "                              }",
+              control_button, count=1
           )
-          control_button = control_button.replace(
-              "                          if (mActivePointerId != MotionEvent.INVALID_POINTER_ID && !getProperties().isToggle) {",
-              """                          boolean shiftControl = false;
-                                      for (int code : getProperties().keycodes) {
-                                          if (code == 340 || code == 344) shiftControl = true;
-                                      }
-                                      if (mActivePointerId != MotionEvent.INVALID_POINTER_ID && (!getProperties().isToggle || shiftControl)) {""",
-              1
+          control_button, pointer_count = re.subn(
+              r"if\\s*\\(mActivePointerId\\s*!=\\s*MotionEvent\\.INVALID_POINTER_ID\\s*&&\\s*!getProperties\\(\\)\\.isToggle\\)\\s*\\{",
+              "if (mActivePointerId != MotionEvent.INVALID_POINTER_ID && (!getProperties().isToggle || isPltMomentaryModifier())) {",
+              control_button, count=1
           )
-          control_button = control_button.replace(
-              "                          mActivePointerId = MotionEvent.INVALID_POINTER_ID;\n                          mLookGestureStarted = false;\n                          mIsPointerOutOfBounds = false;\n                          setPressed(false);",
-              """                          if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
-                                      mActivePointerId = MotionEvent.INVALID_POINTER_ID;
-                                      mLookGestureStarted = false;
-                                      mIsPointerOutOfBounds = false;
-                                      setPressed(false);""",
-              1
+          control_button, cancel_count = re.subn(
+              r"if\\s*\\(mActivePointerId\\s*!=\\s*MotionEvent\\.INVALID_POINTER_ID\\s*&&\\s*!getProperties\\(\\)\\.isToggle\\)\\s*\\{",
+              "if (mActivePointerId != MotionEvent.INVALID_POINTER_ID && (!getProperties().isToggle || isPltMomentaryModifier())) {",
+              control_button, count=1
           )
-          if "requestDisallowInterceptTouchEvent(true)" not in control_button or "if (shiftControl) {" not in control_button:
-              raise SystemExit("Could not apply reliable momentary Shift handling")
+          if down_count != 1 or up_count != 1 or pointer_count != 1 or cancel_count != 1:
+              raise SystemExit("Shift touch-handler patch mismatch: down=%d up=%d pointer=%d cancel=%d" %
+                               (down_count, up_count, pointer_count, cancel_count))
+          control_button = control_button.replace(
+              "mActivePointerId = MotionEvent.INVALID_POINTER_ID;",
+              "if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);\\n"
+              "                          mActivePointerId = MotionEvent.INVALID_POINTER_ID;"
+          )
           control_button_file.write_text(control_button)
 
           # Optional in-game touch-button appearance. Default is deliberately the
