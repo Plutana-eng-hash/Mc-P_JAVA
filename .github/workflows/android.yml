@@ -2424,22 +2424,22 @@ jobs:
               layout_file = res_root / layout_name
               layout = layout_file.read_text()
               if 'android:id="@+id/skin_library_button"' not in layout:
-                  marker = '<com.kdt.mcgui.LauncherMenuButton\n                  android:id="@+id/controller_button"'
+                  controller_match = re.search(r'<com\.kdt\.mcgui\.LauncherMenuButton\s+android:id="@\+id/controller_button"', layout)
                   skin_button = '''<com.kdt.mcgui.LauncherMenuButton
-                  android:id="@+id/skin_library_button"
-                  style="@style/LauncherMenuButton.Universal"
-                  android:layout_width="match_parent"
-                  android:drawableStart="@drawable/ic_menu_custom_controls"
-                  android:drawablePadding="4dp"
-                  android:paddingStart="8dp"
-                  android:paddingEnd="8dp"
-                  android:text="Skins"
-                  app:layout_constraintTop_toTopOf="parent" />
+                      android:id="@+id/skin_library_button"
+                      style="@style/LauncherMenuButton.Universal"
+                      android:layout_width="match_parent"
+                      android:drawableStart="@drawable/ic_menu_custom_controls"
+                      android:drawablePadding="4dp"
+                      android:paddingStart="8dp"
+                      android:paddingEnd="8dp"
+                      android:text="Skins"
+                      app:layout_constraintTop_toTopOf="parent" />
 
-              '''
-                  if marker not in layout:
+                  '''
+                  if controller_match is None:
                       raise SystemExit("Could not locate controller button to insert Skins entry in " + layout_name)
-                  layout = layout.replace(marker, skin_button + marker, 1)
+                  layout = layout[:controller_match.start()] + skin_button + layout[controller_match.start():]
                   controller_start = layout.find('android:id="@+id/controller_button"')
                   controller_end = layout.find('/>', controller_start)
                   controller_block = layout[controller_start:controller_end]
