@@ -1807,6 +1807,89 @@ jobs:
           control_button = control_button[:start] + reliable_touch + control_button[end:]
           control_button_file.write_text(control_button)
 
+          # Optional in-game touch-button appearance. Default is deliberately the
+          # existing upstream rendering; Glass only changes the button skin.
+          control_button_file = root / "customcontrols/buttons/ControlButton.java"
+          control_button = control_button_file.read_text()
+          paint_marker = "    private final Paint mRectPaint = new Paint();"
+          if "mPltGlassPaint" not in control_button:
+              if control_button.count(paint_marker) != 1:
+                  raise SystemExit("Could not locate ControlButton paint fields")
+              control_button = control_button.replace(
+                  paint_marker,
+                  paint_marker + "\\n    private final Paint mPltGlassPaint = new Paint(Paint.ANTI_ALIAS_FLAG);",
+                  1
+              )
+          draw_pattern = r"(?s)    @Override\\s+    protected void onDraw\\(Canvas canvas\\) \\{.*?\\n    \\}"
+          glass_draw = """    @Override
+              protected void onDraw(Canvas canvas) {
+                  boolean glassStyle = "glass".equals(
+                      LauncherPreferences.DEFAULT_PREF.getString("plt_touch_button_style", "default"));
+                  if (glassStyle) {
+                      float inset = Math.max(1f, getResources().getDisplayMetrics().density * 0.6f);
+                      float radius = mComputedRadius;
+                      mPltGlassPaint.setStyle(Paint.Style.FILL);
+                      mPltGlassPaint.setColor(0xB30A0A0A);
+                      canvas.drawRoundRect(0, 0, getWidth(), getHeight(), radius, radius, mPltGlassPaint);
+                      mPltGlassPaint.setStyle(Paint.Style.STROKE);
+                      mPltGlassPaint.setStrokeWidth(Math.max(1f, getResources().getDisplayMetrics().density));
+                      mPltGlassPaint.setColor(0xBFFFFFFF);
+                      canvas.drawRoundRect(inset, inset, getWidth() - inset, getHeight() - inset,
+                              Math.max(0f, radius - inset), Math.max(0f, radius - inset), mPltGlassPaint);
+                      mPltGlassPaint.setStyle(Paint.Style.FILL);
+                  }
+                  super.onDraw(canvas);
+                  if (mIsToggled || (!mProperties.isToggle && isActivated())) {
+                      canvas.drawRoundRect(0, 0, getWidth(), getHeight(), mComputedRadius, mComputedRadius, mRectPaint);
+                      if (glassStyle) {
+                          mPltGlassPaint.setStyle(Paint.Style.STROKE);
+                          mPltGlassPaint.setStrokeWidth(Math.max(1f, getResources().getDisplayMetrics().density * 1.4f));
+                          mPltGlassPaint.setColor(0xFFFFFFFF);
+                          canvas.drawRoundRect(1, 1, getWidth() - 1, getHeight() - 1,
+                                  Math.max(0f, mComputedRadius - 1), Math.max(0f, mComputedRadius - 1), mPltGlassPaint);
+                          mPltGlassPaint.setStyle(Paint.Style.FILL);
+                      }
+                  }
+              }"""
+          control_button, draw_count = re.subn(draw_pattern, glass_draw, control_button, count=1)
+          if draw_count != 1:
+              raise SystemExit("Could not replace ControlButton drawing method")
+          control_button_file.write_text(control_button)
+
+          # Expose a persistent style selector in the Touch Controls settings.
+          control_prefs_file = res_root / "xml/pref_control.xml"
+          control_prefs = control_prefs_file.read_text()
+          style_setting = """    <ListPreference
+                  android:key="plt_touch_button_style"
+                  android:defaultValue="default"
+                  android:title="In-game button style"
+                  android:summary="Choose the appearance of on-screen buttons without changing their layout"
+                  android:entries="@array/plt_touch_button_style_names"
+                  android:entryValues="@array/plt_touch_button_style_values" />
+
+              """
+          if "plt_touch_button_style" not in control_prefs:
+              first_category = control_prefs.find("<PreferenceCategory")
+              if first_category < 0:
+                  raise SystemExit("Could not locate Touch Controls settings category")
+              control_prefs = control_prefs[:first_category] + style_setting + control_prefs[first_category:]
+              control_prefs_file.write_text(control_prefs)
+
+          style_arrays_file = res_root / "values/plt_touch_button_style_arrays.xml"
+          style_arrays = """<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string-array name="plt_touch_button_style_names">
+                  <item>Default (current)</item>
+                  <item>Glass (black and white)</item>
+              </string-array>
+              <string-array name="plt_touch_button_style_values">
+                  <item>default</item>
+                  <item>glass</item>
+              </string-array>
+          </resources>
+          """
+          style_arrays_file.write_text(style_arrays)
+
           PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
