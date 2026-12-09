@@ -6,7 +6,7 @@ on:
     branches: [ main ]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -2487,9 +2487,11 @@ jobs:
         run: |
           mkdir -p dist
           cp runtime-source/app_pojavlauncher/build/outputs/apk/debug/*.apk dist/Plt-JAVA.apk
-      - name: Upload installable APK
-        uses: actions/upload-artifact@v4
+      - name: Publish installable APK as a GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: Plt-JAVA-Android-APK
-          path: dist/Plt-JAVA.apk
-          if-no-files-found: error
+          tag_name: plt-java-build-${{ github.run_number }}
+          name: Plt-JAVA build ${{ github.run_number }}
+          prerelease: true
+          generate_release_notes: false
+          files: dist/Plt-JAVA.apk
