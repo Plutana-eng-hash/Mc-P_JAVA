@@ -2412,31 +2412,98 @@ jobs:
                   }
                   final String playerName = account.username.trim();
                   final File source = selectedFile;
-                  status.setText("Applying skin to " + playerName + "…");
+                  final String variant = selectedVariant;
+                  status.setText("Installing local skin support and applying skin…");
                   worker.execute(() -> {
                       try {
                           net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile profile =
                               net.kdt.pojavlaunch.value.launcherprofiles.LauncherProfiles.getCurrentProfile();
                           File gameDir = Tools.getGameDirPath(profile);
+                          File versionsDir = new File(gameDir, "versions");
+                          String versionId = account.selectedVersion == null ? "" : account.selectedVersion;
+                          File versionJson = new File(new File(versionsDir, versionId), versionId + ".json");
+                          JSONObject metadata = versionJson.isFile()
+                              ? new JSONObject(new String(readAll(new java.io.FileInputStream(versionJson)), "UTF-8"))
+                              : new JSONObject();
+                          String libraries = metadata.optJSONArray("libraries") == null ? "" : metadata.optJSONArray("libraries").toString();
+                          String lower = (versionId + " " + libraries).toLowerCase(java.util.Locale.ROOT);
+                          String loader = lower.contains("fabric-loader") ? "fabric"
+                              : lower.contains("neoforge") ? "neoforge"
+                              : lower.contains("forge") ? "forge"
+                              : lower.contains("quilt") ? "quilt" : "";
+                          if (loader.isEmpty()) throw new IOException("This Minecraft profile is vanilla. Local in-game skins need a compatible client skin mod; choose a Forge, Fabric, NeoForge or Quilt profile first.");
+                          String mcVersion = metadata.optString("inheritsFrom", "");
+                          if (mcVersion.isEmpty()) {
+                              java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\\d+\\.\\d+(?:\\.\\d+)?").matcher(versionId);
+                              if (matcher.find()) mcVersion = matcher.group();
+                          }
+                          if (mcVersion.isEmpty()) throw new IOException("Could not detect this profile's Minecraft version.");
+                          File mods = new File(gameDir, "mods");
+                          if (!mods.exists() && !mods.mkdirs()) throw new IOException("Cannot create the mods folder.");
+                          boolean installed = false;
+                          File[] existing = mods.listFiles((dir, name) -> name.toLowerCase(java.util.Locale.ROOT).contains("customskinloader") && name.endsWith(".jar"));
+                          installed = existing != null && existing.length > 0;
+                          if (!installed) {
+                              String query = "https://api.modrinth.com/v2/project/customskinloader/version?game_versions="
+                                  + URLEncoder.encode("[\"" + mcVersion + "\"]", "UTF-8")
+                                  + "&loaders=" + URLEncoder.encode("[\"" + loader + "\"]", "UTF-8");
+                              HttpURLConnection api = (HttpURLConnection)new URL(query).openConnection();
+                              api.setConnectTimeout(12000); api.setReadTimeout(20000);
+                              api.setRequestProperty("User-Agent", "Plt-JAVA/1.0 (local skin support)");
+                              JSONArray versions = new JSONArray(new String(readAll(api.getInputStream()), "UTF-8")); api.disconnect();
+                              if (versions.length() == 0) throw new IOException("No CustomSkinLoader build supports Minecraft " + mcVersion + " on " + loader + ".");
+                              JSONObject release = versions.getJSONObject(0);
+                              JSONArray files = release.optJSONArray("files");
+                              if (files == null || files.length() == 0) throw new IOException("Skin support download has no installable file.");
+                              JSONObject chosen = files.getJSONObject(0);
+                              for (int i=0; i<files.length(); i++) if (files.getJSONObject(i).optBoolean("primary")) { chosen=files.getJSONObject(i); break; }
+                              String download = chosen.getString("url");
+                              HttpURLConnection jarConnection = (HttpURLConnection)new URL(download).openConnection();
+                              jarConnection.setConnectTimeout(15000); jarConnection.setReadTimeout(30000);
+                              File jar = new File(mods, "CustomSkinLoader-" + release.optString("version_number", "local") + ".jar");
+                              try (InputStream in = jarConnection.getInputStream(); FileOutputStream out = new FileOutputStream(jar)) {
+                                  byte[] b = new byte[8192]; int n; while ((n=in.read(b))!=-1) out.write(b,0,n);
+                              } finally { jarConnection.disconnect(); }
+                          }
                           File localSkins = new File(gameDir, "CustomSkinLoader/LocalSkin/skins");
-                          if (!localSkins.exists() && !localSkins.mkdirs()) throw new IOException("Cannot create local skin folder");
+                          if (!localSkins.exists() && !localSkins.mkdirs()) throw new IOException("Cannot create local skin folder.");
                           File target = new File(localSkins, playerName.replaceAll("[^A-Za-z0-9_]", "_") + ".png");
                           try (InputStream in = new java.io.FileInputStream(source); FileOutputStream out = new FileOutputStream(target)) {
-                              byte[] b = new byte[8192]; int n; while ((n = in.read(b)) != -1) out.write(b, 0, n);
+                              byte[] b = new byte[8192]; int n; while ((n=in.read(b))!=-1) out.write(b,0,n);
                           }
+                          File config = new File(gameDir, "CustomSkinLoader/CustomSkinLoader.json");
+                          JSONObject configJson = config.isFile()
+                              ? new JSONObject(new String(readAll(new java.io.FileInputStream(config)), "UTF-8"))
+                              : new JSONObject();
+                          JSONArray loadlist = configJson.optJSONArray("loadlist");
+                          if (loadlist == null) loadlist = new JSONArray();
+                          JSONArray updated = new JSONArray();
+                          JSONObject localEntry = new JSONObject();
+                          localEntry.put("name", "Plt-JAVA LocalSkin"); localEntry.put("type", "Legacy");
+                          localEntry.put("checkPNG", false); localEntry.put("skin", "LocalSkin/skins/{USERNAME}.png");
+                          localEntry.put("model", variant.equalsIgnoreCase("slim") ? "slim" : "auto");
+                          updated.put(localEntry);
+                          for (int i=0; i<loadlist.length(); i++) {
+                              JSONObject item = loadlist.optJSONObject(i);
+                              if (item != null && !"LocalSkin".equalsIgnoreCase(item.optString("name"))
+                                  && !"Plt-JAVA LocalSkin".equalsIgnoreCase(item.optString("name"))) updated.put(item);
+                          }
+                          configJson.put("loadlist", updated);
+                          configJson.put("enableTransparentSkin", true);
+                          File configDir = config.getParentFile();
+                          if (!configDir.exists() && !configDir.mkdirs()) throw new IOException("Cannot create skin configuration folder.");
+                          try (FileOutputStream out = new FileOutputStream(config)) { out.write(configJson.toString(2).getBytes("UTF-8")); }
                           requireContext().getSharedPreferences("plt_skins", 0).edit()
-                              .putString("selected_name", selectedName)
-                              .putString("selected_file", target.getAbsolutePath())
-                              .putString("selected_variant", selectedVariant)
-                              .putString("applied_username", playerName)
-                              .apply();
+                              .putString("selected_name", selectedName).putString("selected_file", target.getAbsolutePath())
+                              .putString("selected_variant", variant).putString("applied_username", playerName)
+                              .putString("applied_version", versionId).putBoolean("local_skin_support_installed", true).apply();
                           main.post(() -> {
                               if (!isAdded()) return;
-                              status.setText("Local skin copied for " + playerName + ". Restart/rejoin the world to refresh it. CustomSkinLoader must be installed in this Minecraft profile to display local skins.");
-                              Toast.makeText(requireContext(), "Skin applied to the local skin folder.", Toast.LENGTH_LONG).show();
+                              status.setText("Applied to " + playerName + " · " + loader + " skin support installed. It will stay saved for next launches. Restart Minecraft or rejoin your world to refresh.");
+                              Toast.makeText(requireContext(), "Local skin applied and saved for next launches.", Toast.LENGTH_LONG).show();
                           });
                       } catch (Exception e) {
-                          main.post(() -> { if (isAdded()) status.setText("Could not apply local skin: " + e.getMessage()); });
+                          main.post(() -> { if (isAdded()) status.setText("Could not apply skin: " + e.getMessage()); });
                       }
                   });
               }
