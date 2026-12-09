@@ -2043,371 +2043,371 @@ jobs:
           # Plt-JAVA Skin Library: community catalogue, local skin vault and account upload.
           skin_file = root / "fragments/PltSkinFragment.java"
           skin_file.write_text(r'''package net.kdt.pojavlaunch.fragments;
-
-import android.content.Intent;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
-import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.view.Gravity;
-import android.view.View;
-import android.view.ViewGroup;
-import android.view.inputmethod.EditorInfo;
-import android.widget.Button;
-import android.widget.EditText;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
-import android.widget.Toast;
-
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.fragment.app.Fragment;
-
-import net.kdt.pojavlaunch.PojavProfile;
-import net.kdt.pojavlaunch.R;
-import net.kdt.pojavlaunch.Tools;
-import net.kdt.pojavlaunch.value.MinecraftAccount;
-
-import org.json.JSONArray;
-import org.json.JSONObject;
-
-import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.net.URLEncoder;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-
-public class PltSkinFragment extends Fragment {
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private final Handler main = new Handler(Looper.getMainLooper());
-    private LinearLayout root, grid;
-    private EditText search;
-    private ImageView preview;
-    private TextView selectedTitle, status;
-    private String selectedName = "No skin selected";
-    private String selectedAuthor = "";
-    private String selectedVariant = "classic";
-    private String selectedUrl;
-    private File selectedFile;
-    private int page = 1;
-    private boolean favoritesOnly = false;
-    private final List<JSONObject> skins = new ArrayList<>();
-    private ActivityResultLauncher<String[]> importSkin;
-
-    public PltSkinFragment() { super(); }
-
-    @Override public void onCreate(@Nullable Bundle state) {
-        super.onCreate(state);
-        importSkin = registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
-            if (uri != null) importCustomSkin(uri);
-        });
-    }
-
-    private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
-    private GradientDrawable panel(int color, int stroke) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color); d.setCornerRadius(dp(16)); d.setStroke(dp(1), stroke); return d;
-    }
-    private TextView label(String value, int size, boolean bold) {
-        TextView t = new TextView(requireContext());
-        t.setText(value); t.setTextColor(Color.WHITE); t.setTextSize(size);
-        if (bold) t.setTypeface(null, android.graphics.Typeface.BOLD);
-        return t;
-    }
-    private Button action(String value) {
-        Button b = new Button(requireContext());
-        b.setText(value); b.setTextColor(Color.WHITE);
-        b.setAllCaps(false); b.setBackground(panel(0xFF242424, 0xFF555555));
-        return b;
-    }
-    private void addGap(LinearLayout parent, int h) {
-        View v = new View(requireContext()); parent.addView(v, new LinearLayout.LayoutParams(1, dp(h)));
-    }
-
-    @Nullable @Override public View onCreateView(@NonNull android.view.LayoutInflater inflater,
-            @Nullable ViewGroup container, @Nullable Bundle state) {
-        ScrollView scroll = new ScrollView(requireContext());
-        scroll.setFillViewport(true); scroll.setBackgroundColor(0xFF090909);
-        root = new LinearLayout(requireContext()); root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(18), dp(16), dp(28)); scroll.addView(root);
-        root.addView(label("SKIN STUDIO", 25, true));
-        root.addView(label("Browse, preview, save and manage Minecraft Java skins.", 13, false));
-        addGap(root, 14);
-
-        LinearLayout searchRow = new LinearLayout(requireContext());
-        searchRow.setGravity(Gravity.CENTER_VERTICAL);
-        search = new EditText(requireContext()); search.setSingleLine(true);
-        search.setTextColor(Color.WHITE); search.setHintTextColor(0xFF999999);
-        search.setHint("Search skins, styles or characters");
-        search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        search.setBackground(panel(0xFF171717, 0xFF444444));
-        search.setPadding(dp(12), 0, dp(12), 0);
-        searchRow.addView(search, new LinearLayout.LayoutParams(0, dp(48), 1));
-        Button go = action("Search"); LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(dp(92), dp(48)); gp.leftMargin = dp(8); searchRow.addView(go, gp);
-        root.addView(searchRow);
-        search.setOnEditorActionListener((v, id, event) -> { loadCatalog(true); return true; });
-        go.setOnClickListener(v -> loadCatalog(true));
-
-        addGap(root, 12);
-        LinearLayout previewCard = new LinearLayout(requireContext());
-        previewCard.setOrientation(LinearLayout.VERTICAL); previewCard.setPadding(dp(14), dp(14), dp(14), dp(14));
-        previewCard.setBackground(panel(0xFF151515, 0xFF555555));
-        root.addView(previewCard);
-        previewCard.addView(label("SELECTED SKIN", 11, true));
-        preview = new ImageView(requireContext()); preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        preview.setBackground(panel(0xFF090909, 0xFF333333));
-        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, dp(220)); pp.topMargin = dp(8); previewCard.addView(preview, pp);
-        selectedTitle = label(selectedName, 18, true); LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2); tp.topMargin = dp(8); previewCard.addView(selectedTitle, tp);
-        status = label("Choose a skin below or import a PNG.", 12, false); previewCard.addView(status);
-        addGap(root, 10);
-        LinearLayout actions = new LinearLayout(requireContext());
-        Button import = action("Import PNG"); Button save = action("Save to library"); Button apply = action("Apply to account");
-        actions.addView(import, new LinearLayout.LayoutParams(0, dp(46), 1));
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(46), 1); sp.leftMargin = dp(6); actions.addView(save, sp);
-        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, dp(46), 1); ap.leftMargin = dp(6); actions.addView(apply, ap);
-        previewCard.addView(actions);
-        import.setOnClickListener(v -> importSkin.launch(new String[]{"image/png"}));
-        save.setOnClickListener(v -> saveSelected());
-        apply.setOnClickListener(v -> uploadSelected());
-
-        addGap(root, 16);
-        LinearLayout filter = new LinearLayout(requireContext());
-        TextView heading = label("SKIN DATABASE", 19, true);
-        filter.addView(heading, new LinearLayout.LayoutParams(0, dp(44), 1));
-        Button fav = action(favoritesOnly ? "All skins" : "Favorites");
-        filter.addView(fav, new LinearLayout.LayoutParams(dp(112), dp(42)));
-        fav.setOnClickListener(v -> { favoritesOnly = !favoritesOnly; fav.setText(favoritesOnly ? "All skins" : "Favorites"); renderCatalog(); });
-        root.addView(filter);
-        root.addView(label("Community skins by Mosaicary · 64px Java-compatible skins", 11, false));
-        addGap(root, 8);
-        grid = new LinearLayout(requireContext()); grid.setOrientation(LinearLayout.VERTICAL); root.addView(grid);
-        Button more = action("Load more skins");
-        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, dp(48)); mp.topMargin = dp(12); root.addView(more, mp);
-        more.setOnClickListener(v -> { page++; fetchCatalog(false); });
-        loadCatalog(true);
-        return scroll;
-    }
-
-    private void loadCatalog(boolean reset) {
-        if (reset) page = 1;
-        fetchCatalog(reset);
-    }
-
-    private void fetchCatalog(boolean reset) {
-        if (!isAdded()) return;
-        status.setText("Loading skin database…");
-        final String q = search.getText().toString().trim();
-        final int requestedPage = page;
-        worker.execute(() -> {
-            try {
-                String address = "https://mosaicary.com/api/skins?per=24&size=64&sort=popular&page=" + requestedPage;
-                if (!q.isEmpty()) address += "&q=" + URLEncoder.encode(q, "UTF-8");
-                HttpURLConnection c = (HttpURLConnection)new URL(address).openConnection();
-                c.setConnectTimeout(10000); c.setReadTimeout(15000);
-                c.setRequestProperty("User-Agent", "Plt-JAVA/1.0 (Minecraft Java launcher)");
-                String json = new String(readAll(c.getInputStream()), "UTF-8"); c.disconnect();
-                JSONArray arr = new JSONObject(json).optJSONArray("skins");
-                List<JSONObject> incoming = new ArrayList<>();
-                if (arr != null) for (int i=0; i<arr.length(); i++) incoming.add(arr.getJSONObject(i));
-                main.post(() -> {
-                    if (!isAdded()) return;
-                    if (reset) skins.clear();
-                    skins.addAll(incoming); renderCatalog();
-                    status.setText(incoming.isEmpty() ? "No skins found. Try another search." : "Showing " + skins.size() + " skins · Select one to preview.");
-                });
-            } catch (Exception e) {
-                main.post(() -> { if (isAdded()) status.setText("Skin database unavailable. Check your connection and try again."); });
-            }
-        });
-    }
-
-    private void renderCatalog() {
-        if (grid == null) return;
-        grid.removeAllViews();
-        Set<String> favorites = getFavorites();
-        List<JSONObject> visible = new ArrayList<>();
-        for (JSONObject item : skins) {
-            if (!favoritesOnly || favorites.contains(item.optString("id"))) visible.add(item);
-        }
-        LinearLayout row = null;
-        int count = 0;
-        for (JSONObject item : visible) {
-            if (count % 2 == 0) {
-                row = new LinearLayout(requireContext()); row.setOrientation(LinearLayout.HORIZONTAL);
-                grid.addView(row, new LinearLayout.LayoutParams(-1, -2));
-            }
-            LinearLayout card = new LinearLayout(requireContext()); card.setOrientation(LinearLayout.VERTICAL);
-            card.setPadding(dp(9), dp(9), dp(9), dp(9)); card.setBackground(panel(0xFF171717, 0xFF393939));
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1); cp.setMargins(dp(3), dp(3), dp(3), dp(7)); row.addView(card, cp);
-            ImageView image = new ImageView(requireContext()); image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            image.setBackgroundColor(0xFF0B0B0B); card.addView(image, new LinearLayout.LayoutParams(-1, dp(142)));
-            TextView name = label(item.optString("name", "Minecraft skin"), 14, true);
-            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, -2); np.topMargin = dp(6); card.addView(name, np);
-            card.addView(label("by " + item.optString("by", "Community creator"), 10, false));
-            Button heart = action(favorites.contains(item.optString("id")) ? "♥ Saved" : "♡ Save");
-            card.addView(heart, new LinearLayout.LayoutParams(-1, dp(38)));
-            heart.setOnClickListener(v -> {
-                String id = item.optString("id"); Set<String> f = getFavorites();
-                if (!f.add(id)) f.remove(id);
-                getContext().getSharedPreferences("plt_skins", 0).edit().putStringSet("favorites", f).apply();
-                renderCatalog();
-            });
-            card.setOnClickListener(v -> chooseSkin(item));
-            loadImage(item.optString("picture"), image);
-            count++;
-        }
-        if (visible.isEmpty() && favoritesOnly) grid.addView(label("No favorites saved yet.", 13, false));
-    }
-
-    private void chooseSkin(JSONObject item) {
-        selectedName = item.optString("name", "Minecraft skin");
-        selectedAuthor = item.optString("by", "");
-        selectedVariant = "slim".equals(item.optString("arms")) ? "slim" : "classic";
-        selectedUrl = item.optString("png");
-        selectedTitle.setText(selectedName);
-        status.setText("Loading full skin texture…");
-        loadImage(item.optString("preview", item.optString("picture")), preview);
-        worker.execute(() -> {
-            try {
-                byte[] bytes = download(selectedUrl);
-                File dir = new File(requireContext().getFilesDir(), "skins"); dir.mkdirs();
-                File file = new File(dir, item.optString("id") + ".png");
-                try (FileOutputStream out = new FileOutputStream(file)) { out.write(bytes); }
-                main.post(() -> {
-                    if (!isAdded()) return;
-                    selectedFile = file;
-                    status.setText("Preview ready · " + selectedVariant.toUpperCase() + " arms · by " + selectedAuthor);
-                });
-            } catch (Exception e) { main.post(() -> { if (isAdded()) status.setText("Could not load this skin file. Try another one."); }); }
-        });
-    }
-
-    private void loadImage(String address, ImageView target) {
-        if (address == null || address.isEmpty()) return;
-        worker.execute(() -> {
-            try {
-                byte[] bytes = download(address);
-                Bitmap b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                main.post(() -> { if (isAdded() && target.getParent() != null && b != null) target.setImageBitmap(b); });
-            } catch (Exception ignored) {}
-        });
-    }
-
-    private byte[] download(String address) throws Exception {
-        HttpURLConnection c = (HttpURLConnection)new URL(address).openConnection();
-        c.setConnectTimeout(10000); c.setReadTimeout(15000);
-        c.setRequestProperty("User-Agent", "Plt-JAVA/1.0");
-        byte[] b = readAll(c.getInputStream()); c.disconnect(); return b;
-    }
-    private byte[] readAll(InputStream in) throws Exception {
-        try (InputStream input = in; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            byte[] buf = new byte[8192]; int n; while ((n=input.read(buf))!=-1) out.write(buf,0,n); return out.toByteArray();
-        }
-    }
-
-    private void importCustomSkin(Uri uri) {
-        worker.execute(() -> {
-            try {
-                byte[] bytes;
-                try (InputStream in = requireContext().getContentResolver().openInputStream(uri)) {
-                    if (in == null) throw new Exception("Cannot open file");
-                    bytes = readAll(in);
-                }
-                Bitmap b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                if (b == null || !((b.getWidth()==64 && b.getHeight()==64) || (b.getWidth()==64 && b.getHeight()==32))) {
-                    throw new Exception("Use a standard 64×64 or legacy 64×32 PNG skin.");
-                }
-                File dir = new File(requireContext().getFilesDir(), "skins"); dir.mkdirs();
-                File file = new File(dir, "imported-" + System.currentTimeMillis() + ".png");
-                try (FileOutputStream out = new FileOutputStream(file)) { out.write(bytes); }
-                main.post(() -> {
-                    if (!isAdded()) return;
-                    selectedFile = file; selectedUrl = null; selectedName = "Imported skin";
-                    selectedVariant = "classic"; selectedTitle.setText(selectedName);
-                    preview.setImageBitmap(b); status.setText("Imported and validated · " + b.getWidth() + "×" + b.getHeight());
-                });
-            } catch (Exception e) { main.post(() -> { if (isAdded()) Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_LONG).show(); }); }
-        });
-    }
-
-    private void saveSelected() {
-        if (selectedFile == null || !selectedFile.exists()) {
-            Toast.makeText(requireContext(), "Select or import a skin first.", Toast.LENGTH_SHORT).show(); return;
-        }
-        try {
-            File active = new File(new File(requireContext().getFilesDir(), "skins"), "selected-skin.png");
-            try (InputStream in = new java.io.FileInputStream(selectedFile); FileOutputStream out = new FileOutputStream(active)) {
-                byte[] b = new byte[8192]; int n; while ((n=in.read(b))!=-1) out.write(b,0,n);
-            }
-            requireContext().getSharedPreferences("plt_skins", 0).edit()
-                    .putString("selected_name", selectedName).putString("selected_file", active.getAbsolutePath())
-                    .putString("selected_variant", selectedVariant).apply();
-            Toast.makeText(requireContext(), "Skin saved to your Plt-JAVA library.", Toast.LENGTH_LONG).show();
-        } catch (Exception e) { Toast.makeText(requireContext(), "Could not save skin.", Toast.LENGTH_SHORT).show(); }
-    }
-
-    private void uploadSelected() {
-        if (selectedFile == null || !selectedFile.exists()) {
-            Toast.makeText(requireContext(), "Select or import a skin first.", Toast.LENGTH_SHORT).show(); return;
-        }
-        MinecraftAccount account = PojavProfile.getCurrentProfileContent(requireContext(), null);
-        if (account == null || account.isLocal() || !account.isMicrosoft || account.accessToken == null || "0".equals(account.accessToken)) {
-            new androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                .setTitle("Microsoft account required")
-                .setMessage("Plt-JAVA Local Account can preview and save skins in its library, but Mojang's official skin upload requires a Java account with a valid Microsoft/Minecraft access token. Saving here does not change the offline player's in-game skin.")
-                .setPositiveButton("OK", null).show();
-            return;
-        }
-        final File file = selectedFile;
-        final String variant = selectedVariant;
-        status.setText("Uploading skin to your Minecraft profile…");
-        worker.execute(() -> {
-            HttpURLConnection c = null;
-            try {
-                String boundary = "PltSkin" + System.currentTimeMillis();
-                c = (HttpURLConnection)new URL("https://api.minecraftservices.com/minecraft/profile/skins").openConnection();
-                c.setRequestMethod("POST"); c.setDoOutput(true); c.setConnectTimeout(15000); c.setReadTimeout(20000);
-                c.setRequestProperty("Authorization", "Bearer " + account.accessToken);
-                c.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
-                try (OutputStream out = c.getOutputStream()) {
-                    out.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"variant\"\r\n\r\n"+variant+"\r\n").getBytes("UTF-8"));
-                    out.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"skin.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes("UTF-8"));
-                    try (InputStream in = new java.io.FileInputStream(file)) { byte[] b=new byte[8192]; int n; while((n=in.read(b))!=-1) out.write(b,0,n); }
-                    out.write(("\r\n--"+boundary+"--\r\n").getBytes("UTF-8"));
-                }
-                int code = c.getResponseCode();
-                main.post(() -> { if (isAdded()) status.setText(code>=200 && code<300 ?
-                    "Skin uploaded to your Minecraft profile." : "Upload failed (HTTP " + code + "). Check account ownership and try again."); });
-            } catch (Exception e) { main.post(() -> { if (isAdded()) status.setText("Skin upload failed. Check your connection and account session."); }); }
-            finally { if (c != null) c.disconnect(); }
-        });
-    }
-
-    private Set<String> getFavorites() {
-        Set<String> saved = requireContext().getSharedPreferences("plt_skins", 0).getStringSet("favorites", new HashSet<>());
-        return new HashSet<>(saved);
-    }
-
-    @Override public void onDestroy() { super.onDestroy(); worker.shutdownNow(); }
-}
-''')
+          
+          import android.content.Intent;
+          import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory;
+          import android.graphics.Color;
+          import android.graphics.drawable.GradientDrawable;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.view.inputmethod.EditorInfo;
+          import android.widget.Button;
+          import android.widget.EditText;
+          import android.widget.ImageView;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+          import android.widget.Toast;
+          
+          import androidx.activity.result.ActivityResultLauncher;
+          import androidx.activity.result.contract.ActivityResultContracts;
+          import androidx.annotation.NonNull;
+          import androidx.annotation.Nullable;
+          import androidx.fragment.app.Fragment;
+          
+          import net.kdt.pojavlaunch.PojavProfile;
+          import net.kdt.pojavlaunch.R;
+          import net.kdt.pojavlaunch.Tools;
+          import net.kdt.pojavlaunch.value.MinecraftAccount;
+          
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+          
+          import java.io.ByteArrayOutputStream;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.io.OutputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.net.URLEncoder;
+          import java.util.ArrayList;
+          import java.util.HashSet;
+          import java.util.List;
+          import java.util.Set;
+          import java.util.concurrent.ExecutorService;
+          import java.util.concurrent.Executors;
+          
+          public class PltSkinFragment extends Fragment {
+              private final ExecutorService worker = Executors.newSingleThreadExecutor();
+              private final Handler main = new Handler(Looper.getMainLooper());
+              private LinearLayout root, grid;
+              private EditText search;
+              private ImageView preview;
+              private TextView selectedTitle, status;
+              private String selectedName = "No skin selected";
+              private String selectedAuthor = "";
+              private String selectedVariant = "classic";
+              private String selectedUrl;
+              private File selectedFile;
+              private int page = 1;
+              private boolean favoritesOnly = false;
+              private final List<JSONObject> skins = new ArrayList<>();
+              private ActivityResultLauncher<String[]> importSkin;
+          
+              public PltSkinFragment() { super(); }
+          
+              @Override public void onCreate(@Nullable Bundle state) {
+                  super.onCreate(state);
+                  importSkin = registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+                      if (uri != null) importCustomSkin(uri);
+                  });
+              }
+          
+              private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
+              private GradientDrawable panel(int color, int stroke) {
+                  GradientDrawable d = new GradientDrawable();
+                  d.setColor(color); d.setCornerRadius(dp(16)); d.setStroke(dp(1), stroke); return d;
+              }
+              private TextView label(String value, int size, boolean bold) {
+                  TextView t = new TextView(requireContext());
+                  t.setText(value); t.setTextColor(Color.WHITE); t.setTextSize(size);
+                  if (bold) t.setTypeface(null, android.graphics.Typeface.BOLD);
+                  return t;
+              }
+              private Button action(String value) {
+                  Button b = new Button(requireContext());
+                  b.setText(value); b.setTextColor(Color.WHITE);
+                  b.setAllCaps(false); b.setBackground(panel(0xFF242424, 0xFF555555));
+                  return b;
+              }
+              private void addGap(LinearLayout parent, int h) {
+                  View v = new View(requireContext()); parent.addView(v, new LinearLayout.LayoutParams(1, dp(h)));
+              }
+          
+              @Nullable @Override public View onCreateView(@NonNull android.view.LayoutInflater inflater,
+                      @Nullable ViewGroup container, @Nullable Bundle state) {
+                  ScrollView scroll = new ScrollView(requireContext());
+                  scroll.setFillViewport(true); scroll.setBackgroundColor(0xFF090909);
+                  root = new LinearLayout(requireContext()); root.setOrientation(LinearLayout.VERTICAL);
+                  root.setPadding(dp(16), dp(18), dp(16), dp(28)); scroll.addView(root);
+                  root.addView(label("SKIN STUDIO", 25, true));
+                  root.addView(label("Browse, preview, save and manage Minecraft Java skins.", 13, false));
+                  addGap(root, 14);
+          
+                  LinearLayout searchRow = new LinearLayout(requireContext());
+                  searchRow.setGravity(Gravity.CENTER_VERTICAL);
+                  search = new EditText(requireContext()); search.setSingleLine(true);
+                  search.setTextColor(Color.WHITE); search.setHintTextColor(0xFF999999);
+                  search.setHint("Search skins, styles or characters");
+                  search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+                  search.setBackground(panel(0xFF171717, 0xFF444444));
+                  search.setPadding(dp(12), 0, dp(12), 0);
+                  searchRow.addView(search, new LinearLayout.LayoutParams(0, dp(48), 1));
+                  Button go = action("Search"); LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(dp(92), dp(48)); gp.leftMargin = dp(8); searchRow.addView(go, gp);
+                  root.addView(searchRow);
+                  search.setOnEditorActionListener((v, id, event) -> { loadCatalog(true); return true; });
+                  go.setOnClickListener(v -> loadCatalog(true));
+          
+                  addGap(root, 12);
+                  LinearLayout previewCard = new LinearLayout(requireContext());
+                  previewCard.setOrientation(LinearLayout.VERTICAL); previewCard.setPadding(dp(14), dp(14), dp(14), dp(14));
+                  previewCard.setBackground(panel(0xFF151515, 0xFF555555));
+                  root.addView(previewCard);
+                  previewCard.addView(label("SELECTED SKIN", 11, true));
+                  preview = new ImageView(requireContext()); preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                  preview.setBackground(panel(0xFF090909, 0xFF333333));
+                  LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, dp(220)); pp.topMargin = dp(8); previewCard.addView(preview, pp);
+                  selectedTitle = label(selectedName, 18, true); LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2); tp.topMargin = dp(8); previewCard.addView(selectedTitle, tp);
+                  status = label("Choose a skin below or import a PNG.", 12, false); previewCard.addView(status);
+                  addGap(root, 10);
+                  LinearLayout actions = new LinearLayout(requireContext());
+                  Button import = action("Import PNG"); Button save = action("Save to library"); Button apply = action("Apply to account");
+                  actions.addView(import, new LinearLayout.LayoutParams(0, dp(46), 1));
+                  LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(46), 1); sp.leftMargin = dp(6); actions.addView(save, sp);
+                  LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, dp(46), 1); ap.leftMargin = dp(6); actions.addView(apply, ap);
+                  previewCard.addView(actions);
+                  import.setOnClickListener(v -> importSkin.launch(new String[]{"image/png"}));
+                  save.setOnClickListener(v -> saveSelected());
+                  apply.setOnClickListener(v -> uploadSelected());
+          
+                  addGap(root, 16);
+                  LinearLayout filter = new LinearLayout(requireContext());
+                  TextView heading = label("SKIN DATABASE", 19, true);
+                  filter.addView(heading, new LinearLayout.LayoutParams(0, dp(44), 1));
+                  Button fav = action(favoritesOnly ? "All skins" : "Favorites");
+                  filter.addView(fav, new LinearLayout.LayoutParams(dp(112), dp(42)));
+                  fav.setOnClickListener(v -> { favoritesOnly = !favoritesOnly; fav.setText(favoritesOnly ? "All skins" : "Favorites"); renderCatalog(); });
+                  root.addView(filter);
+                  root.addView(label("Community skins by Mosaicary · 64px Java-compatible skins", 11, false));
+                  addGap(root, 8);
+                  grid = new LinearLayout(requireContext()); grid.setOrientation(LinearLayout.VERTICAL); root.addView(grid);
+                  Button more = action("Load more skins");
+                  LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, dp(48)); mp.topMargin = dp(12); root.addView(more, mp);
+                  more.setOnClickListener(v -> { page++; fetchCatalog(false); });
+                  loadCatalog(true);
+                  return scroll;
+              }
+          
+              private void loadCatalog(boolean reset) {
+                  if (reset) page = 1;
+                  fetchCatalog(reset);
+              }
+          
+              private void fetchCatalog(boolean reset) {
+                  if (!isAdded()) return;
+                  status.setText("Loading skin database…");
+                  final String q = search.getText().toString().trim();
+                  final int requestedPage = page;
+                  worker.execute(() -> {
+                      try {
+                          String address = "https://mosaicary.com/api/skins?per=24&size=64&sort=popular&page=" + requestedPage;
+                          if (!q.isEmpty()) address += "&q=" + URLEncoder.encode(q, "UTF-8");
+                          HttpURLConnection c = (HttpURLConnection)new URL(address).openConnection();
+                          c.setConnectTimeout(10000); c.setReadTimeout(15000);
+                          c.setRequestProperty("User-Agent", "Plt-JAVA/1.0 (Minecraft Java launcher)");
+                          String json = new String(readAll(c.getInputStream()), "UTF-8"); c.disconnect();
+                          JSONArray arr = new JSONObject(json).optJSONArray("skins");
+                          List<JSONObject> incoming = new ArrayList<>();
+                          if (arr != null) for (int i=0; i<arr.length(); i++) incoming.add(arr.getJSONObject(i));
+                          main.post(() -> {
+                              if (!isAdded()) return;
+                              if (reset) skins.clear();
+                              skins.addAll(incoming); renderCatalog();
+                              status.setText(incoming.isEmpty() ? "No skins found. Try another search." : "Showing " + skins.size() + " skins · Select one to preview.");
+                          });
+                      } catch (Exception e) {
+                          main.post(() -> { if (isAdded()) status.setText("Skin database unavailable. Check your connection and try again."); });
+                      }
+                  });
+              }
+          
+              private void renderCatalog() {
+                  if (grid == null) return;
+                  grid.removeAllViews();
+                  Set<String> favorites = getFavorites();
+                  List<JSONObject> visible = new ArrayList<>();
+                  for (JSONObject item : skins) {
+                      if (!favoritesOnly || favorites.contains(item.optString("id"))) visible.add(item);
+                  }
+                  LinearLayout row = null;
+                  int count = 0;
+                  for (JSONObject item : visible) {
+                      if (count % 2 == 0) {
+                          row = new LinearLayout(requireContext()); row.setOrientation(LinearLayout.HORIZONTAL);
+                          grid.addView(row, new LinearLayout.LayoutParams(-1, -2));
+                      }
+                      LinearLayout card = new LinearLayout(requireContext()); card.setOrientation(LinearLayout.VERTICAL);
+                      card.setPadding(dp(9), dp(9), dp(9), dp(9)); card.setBackground(panel(0xFF171717, 0xFF393939));
+                      LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1); cp.setMargins(dp(3), dp(3), dp(3), dp(7)); row.addView(card, cp);
+                      ImageView image = new ImageView(requireContext()); image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                      image.setBackgroundColor(0xFF0B0B0B); card.addView(image, new LinearLayout.LayoutParams(-1, dp(142)));
+                      TextView name = label(item.optString("name", "Minecraft skin"), 14, true);
+                      LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, -2); np.topMargin = dp(6); card.addView(name, np);
+                      card.addView(label("by " + item.optString("by", "Community creator"), 10, false));
+                      Button heart = action(favorites.contains(item.optString("id")) ? "♥ Saved" : "♡ Save");
+                      card.addView(heart, new LinearLayout.LayoutParams(-1, dp(38)));
+                      heart.setOnClickListener(v -> {
+                          String id = item.optString("id"); Set<String> f = getFavorites();
+                          if (!f.add(id)) f.remove(id);
+                          getContext().getSharedPreferences("plt_skins", 0).edit().putStringSet("favorites", f).apply();
+                          renderCatalog();
+                      });
+                      card.setOnClickListener(v -> chooseSkin(item));
+                      loadImage(item.optString("picture"), image);
+                      count++;
+                  }
+                  if (visible.isEmpty() && favoritesOnly) grid.addView(label("No favorites saved yet.", 13, false));
+              }
+          
+              private void chooseSkin(JSONObject item) {
+                  selectedName = item.optString("name", "Minecraft skin");
+                  selectedAuthor = item.optString("by", "");
+                  selectedVariant = "slim".equals(item.optString("arms")) ? "slim" : "classic";
+                  selectedUrl = item.optString("png");
+                  selectedTitle.setText(selectedName);
+                  status.setText("Loading full skin texture…");
+                  loadImage(item.optString("preview", item.optString("picture")), preview);
+                  worker.execute(() -> {
+                      try {
+                          byte[] bytes = download(selectedUrl);
+                          File dir = new File(requireContext().getFilesDir(), "skins"); dir.mkdirs();
+                          File file = new File(dir, item.optString("id") + ".png");
+                          try (FileOutputStream out = new FileOutputStream(file)) { out.write(bytes); }
+                          main.post(() -> {
+                              if (!isAdded()) return;
+                              selectedFile = file;
+                              status.setText("Preview ready · " + selectedVariant.toUpperCase() + " arms · by " + selectedAuthor);
+                          });
+                      } catch (Exception e) { main.post(() -> { if (isAdded()) status.setText("Could not load this skin file. Try another one."); }); }
+                  });
+              }
+          
+              private void loadImage(String address, ImageView target) {
+                  if (address == null || address.isEmpty()) return;
+                  worker.execute(() -> {
+                      try {
+                          byte[] bytes = download(address);
+                          Bitmap b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                          main.post(() -> { if (isAdded() && target.getParent() != null && b != null) target.setImageBitmap(b); });
+                      } catch (Exception ignored) {}
+                  });
+              }
+          
+              private byte[] download(String address) throws Exception {
+                  HttpURLConnection c = (HttpURLConnection)new URL(address).openConnection();
+                  c.setConnectTimeout(10000); c.setReadTimeout(15000);
+                  c.setRequestProperty("User-Agent", "Plt-JAVA/1.0");
+                  byte[] b = readAll(c.getInputStream()); c.disconnect(); return b;
+              }
+              private byte[] readAll(InputStream in) throws Exception {
+                  try (InputStream input = in; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                      byte[] buf = new byte[8192]; int n; while ((n=input.read(buf))!=-1) out.write(buf,0,n); return out.toByteArray();
+                  }
+              }
+          
+              private void importCustomSkin(Uri uri) {
+                  worker.execute(() -> {
+                      try {
+                          byte[] bytes;
+                          try (InputStream in = requireContext().getContentResolver().openInputStream(uri)) {
+                              if (in == null) throw new Exception("Cannot open file");
+                              bytes = readAll(in);
+                          }
+                          Bitmap b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                          if (b == null || !((b.getWidth()==64 && b.getHeight()==64) || (b.getWidth()==64 && b.getHeight()==32))) {
+                              throw new Exception("Use a standard 64×64 or legacy 64×32 PNG skin.");
+                          }
+                          File dir = new File(requireContext().getFilesDir(), "skins"); dir.mkdirs();
+                          File file = new File(dir, "imported-" + System.currentTimeMillis() + ".png");
+                          try (FileOutputStream out = new FileOutputStream(file)) { out.write(bytes); }
+                          main.post(() -> {
+                              if (!isAdded()) return;
+                              selectedFile = file; selectedUrl = null; selectedName = "Imported skin";
+                              selectedVariant = "classic"; selectedTitle.setText(selectedName);
+                              preview.setImageBitmap(b); status.setText("Imported and validated · " + b.getWidth() + "×" + b.getHeight());
+                          });
+                      } catch (Exception e) { main.post(() -> { if (isAdded()) Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_LONG).show(); }); }
+                  });
+              }
+          
+              private void saveSelected() {
+                  if (selectedFile == null || !selectedFile.exists()) {
+                      Toast.makeText(requireContext(), "Select or import a skin first.", Toast.LENGTH_SHORT).show(); return;
+                  }
+                  try {
+                      File active = new File(new File(requireContext().getFilesDir(), "skins"), "selected-skin.png");
+                      try (InputStream in = new java.io.FileInputStream(selectedFile); FileOutputStream out = new FileOutputStream(active)) {
+                          byte[] b = new byte[8192]; int n; while ((n=in.read(b))!=-1) out.write(b,0,n);
+                      }
+                      requireContext().getSharedPreferences("plt_skins", 0).edit()
+                              .putString("selected_name", selectedName).putString("selected_file", active.getAbsolutePath())
+                              .putString("selected_variant", selectedVariant).apply();
+                      Toast.makeText(requireContext(), "Skin saved to your Plt-JAVA library.", Toast.LENGTH_LONG).show();
+                  } catch (Exception e) { Toast.makeText(requireContext(), "Could not save skin.", Toast.LENGTH_SHORT).show(); }
+              }
+          
+              private void uploadSelected() {
+                  if (selectedFile == null || !selectedFile.exists()) {
+                      Toast.makeText(requireContext(), "Select or import a skin first.", Toast.LENGTH_SHORT).show(); return;
+                  }
+                  MinecraftAccount account = PojavProfile.getCurrentProfileContent(requireContext(), null);
+                  if (account == null || account.isLocal() || !account.isMicrosoft || account.accessToken == null || "0".equals(account.accessToken)) {
+                      new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                          .setTitle("Microsoft account required")
+                          .setMessage("Plt-JAVA Local Account can preview and save skins in its library, but Mojang's official skin upload requires a Java account with a valid Microsoft/Minecraft access token. Saving here does not change the offline player's in-game skin.")
+                          .setPositiveButton("OK", null).show();
+                      return;
+                  }
+                  final File file = selectedFile;
+                  final String variant = selectedVariant;
+                  status.setText("Uploading skin to your Minecraft profile…");
+                  worker.execute(() -> {
+                      HttpURLConnection c = null;
+                      try {
+                          String boundary = "PltSkin" + System.currentTimeMillis();
+                          c = (HttpURLConnection)new URL("https://api.minecraftservices.com/minecraft/profile/skins").openConnection();
+                          c.setRequestMethod("POST"); c.setDoOutput(true); c.setConnectTimeout(15000); c.setReadTimeout(20000);
+                          c.setRequestProperty("Authorization", "Bearer " + account.accessToken);
+                          c.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+                          try (OutputStream out = c.getOutputStream()) {
+                              out.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"variant\"\r\n\r\n"+variant+"\r\n").getBytes("UTF-8"));
+                              out.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"skin.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes("UTF-8"));
+                              try (InputStream in = new java.io.FileInputStream(file)) { byte[] b=new byte[8192]; int n; while((n=in.read(b))!=-1) out.write(b,0,n); }
+                              out.write(("\r\n--"+boundary+"--\r\n").getBytes("UTF-8"));
+                          }
+                          int code = c.getResponseCode();
+                          main.post(() -> { if (isAdded()) status.setText(code>=200 && code<300 ?
+                              "Skin uploaded to your Minecraft profile." : "Upload failed (HTTP " + code + "). Check account ownership and try again."); });
+                      } catch (Exception e) { main.post(() -> { if (isAdded()) status.setText("Skin upload failed. Check your connection and account session."); }); }
+                      finally { if (c != null) c.disconnect(); }
+                  });
+              }
+          
+              private Set<String> getFavorites() {
+                  Set<String> saved = requireContext().getSharedPreferences("plt_skins", 0).getStringSet("favorites", new HashSet<>());
+                  return new HashSet<>(saved);
+              }
+          
+              @Override public void onDestroy() { super.onDestroy(); worker.shutdownNow(); }
+          }
+          ''')
           # Add the Skins entry to the main menu without replacing the existing controls.
           menu_file = root / "fragments/MainMenuFragment.java"
           menu = menu_file.read_text()
