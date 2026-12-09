@@ -2135,6 +2135,7 @@ jobs:
           
           public class PltSkinFragment extends Fragment {
               private final ExecutorService worker = Executors.newSingleThreadExecutor();
+              private final ExecutorService imageWorkers = Executors.newFixedThreadPool(4);
               private final Handler main = new Handler(Looper.getMainLooper());
               private LinearLayout root, grid;
               private EditText search;
@@ -2353,15 +2354,25 @@ jobs:
           
               private void loadImage(String address, ImageView target) {
                   if (address == null || address.isEmpty()) return;
-                  worker.execute(() -> {
+                  imageWorkers.execute(() -> {
                       try {
-                          byte[] bytes = download(address);
-                          Bitmap b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                          main.post(() -> { if (isAdded() && target.getParent() != null && b != null) target.setImageBitmap(b); });
+                          File cacheDir = new File(requireContext().getCacheDir(), "skin-thumbnails");
+                          if (!cacheDir.exists()) cacheDir.mkdirs();
+                          String key = java.util.UUID.nameUUIDFromBytes(address.getBytes("UTF-8")).toString();
+                          File cached = new File(cacheDir, key + ".png");
+                          byte[] bytes;
+                          if (cached.isFile() && cached.length() > 0) {
+                              try (InputStream in = new java.io.FileInputStream(cached)) { bytes = readAll(in); }
+                          } else {
+                              bytes = download(address);
+                              try (FileOutputStream out = new FileOutputStream(cached)) { out.write(bytes); }
+                          }
+                          Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                          main.post(() -> { if (isAdded() && target.getParent() != null && bitmap != null) target.setImageBitmap(bitmap); });
                       } catch (Exception ignored) {}
                   });
               }
-          
+
               private byte[] download(String address) throws Exception {
                   HttpURLConnection c = (HttpURLConnection)new URL(address).openConnection();
                   c.setConnectTimeout(10000); c.setReadTimeout(15000);
@@ -2484,7 +2495,8 @@ jobs:
                           try (InputStream in = new java.io.FileInputStream(source); FileOutputStream out = new FileOutputStream(target)) {
                               byte[] b = new byte[8192]; int n; while ((n=in.read(b))!=-1) out.write(b,0,n);
                           }
-                          File config = new File(gameDir, "CustomSkinLoader/CustomSkinLoader.json");
+                          File cslDir = new File(gameDir, "CustomSkinLoader");
+                          File config = new File(cslDir, "CustomSkinLoader.json");
                           JSONObject configJson = config.isFile()
                               ? new JSONObject(new String(readAll(new java.io.FileInputStream(config)), "UTF-8"))
                               : new JSONObject();
@@ -2492,17 +2504,25 @@ jobs:
                           if (loadlist == null) loadlist = new JSONArray();
                           JSONArray updated = new JSONArray();
                           JSONObject localEntry = new JSONObject();
-                          localEntry.put("name", "Plt-JAVA LocalSkin"); localEntry.put("type", "Legacy");
-                          localEntry.put("checkPNG", false); localEntry.put("skin", "LocalSkin/skins/{USERNAME}.png");
+                          localEntry.put("name", "LocalSkin"); localEntry.put("type", "Legacy");
+                          localEntry.put("checkPNG", false); localEntry.put("root", "LocalSkin/");
+                          localEntry.put("skin", "LocalSkin/skins/{USERNAME}.png");
+                          localEntry.put("cape", "LocalSkin/capes/{USERNAME}.png");
+                          localEntry.put("elytra", "LocalSkin/elytras/{USERNAME}.png");
                           localEntry.put("model", variant.equalsIgnoreCase("slim") ? "slim" : "auto");
                           updated.put(localEntry);
                           for (int i=0; i<loadlist.length(); i++) {
                               JSONObject item = loadlist.optJSONObject(i);
-                              if (item != null && !"LocalSkin".equalsIgnoreCase(item.optString("name"))
-                                  && !"Plt-JAVA LocalSkin".equalsIgnoreCase(item.optString("name"))) updated.put(item);
+                              if (item != null && !"LocalSkin".equalsIgnoreCase(item.optString("name"))) updated.put(item);
                           }
                           configJson.put("loadlist", updated);
+                          configJson.put("enable", true);
                           configJson.put("enableTransparentSkin", true);
+                          configJson.put("enableLocalProfileCache", false);
+                          configJson.put("forceDisableCache", true);
+                          configJson.put("loadlist", updated);
+                          File staleCache = new File(cslDir, "cache");
+                          deleteTree(staleCache);
                           File configDir = config.getParentFile();
                           if (!configDir.exists() && !configDir.mkdirs()) throw new IOException("Cannot create skin configuration folder.");
                           try (FileOutputStream out = new FileOutputStream(config)) { out.write(configJson.toString(2).getBytes("UTF-8")); }
@@ -2526,7 +2546,7 @@ jobs:
                   return new HashSet<>(saved);
               }
           
-              @Override public void onDestroy() { super.onDestroy(); worker.shutdownNow(); }
+              @Override public void onDestroy() { super.onDestroy(); worker.shutdownNow(); imageWorkers.shutdownNow(); }
           }
           ''')
           # Add the Skins entry to the main menu without replacing the existing controls.
