@@ -2222,6 +2222,19 @@ jobs:
                   LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(46), 1); sp.leftMargin = dp(6); actions.addView(save, sp);
                   LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, dp(46), 1); ap.leftMargin = dp(6); actions.addView(apply, ap);
                   previewCard.addView(actions);
+                  android.content.SharedPreferences savedSkinPrefs = requireContext().getSharedPreferences("plt_skins", 0);
+                  String savedSkinPath = savedSkinPrefs.getString("selected_file", null);
+                  if (savedSkinPath != null) {
+                      File savedSkin = new File(savedSkinPath);
+                      if (savedSkin.isFile()) {
+                          selectedFile = savedSkin;
+                          selectedName = savedSkinPrefs.getString("selected_name", "Saved skin");
+                          selectedVariant = savedSkinPrefs.getString("selected_variant", "classic");
+                          selectedTitle.setText(selectedName + " · saved");
+                          preview.setImageBitmap(BitmapFactory.decodeFile(savedSkin.getAbsolutePath()));
+                          status.setText("Your last selected skin is restored and ready to apply.");
+                      }
+                  }
                   importButton.setOnClickListener(v -> importSkin.launch(new String[]{"image/png"}));
                   save.setOnClickListener(v -> saveSelected());
                   apply.setOnClickListener(v -> applySelectedToLocalPlayer());
