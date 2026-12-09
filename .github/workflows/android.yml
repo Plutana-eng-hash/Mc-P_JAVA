@@ -2034,6 +2034,12 @@ jobs:
           """
           style_arrays_file.write_text(style_arrays)
 
+          # Override annotations are optional; strip them from the generated
+          # ControlButton after all compatibility touch-handler rewrites.
+          control_button_file = root / "customcontrols/buttons/ControlButton.java"
+          control_button = control_button_file.read_text().replace("@Override", "")
+          control_button_file.write_text(control_button)
+
           PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
