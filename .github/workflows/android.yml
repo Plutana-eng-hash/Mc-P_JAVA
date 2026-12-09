@@ -2541,6 +2541,15 @@ jobs:
                   });
               }
 
+              private static void deleteTree(File file) {
+                  if (file == null || !file.exists()) return;
+                  if (file.isDirectory()) {
+                      File[] children = file.listFiles();
+                      if (children != null) for (File child : children) deleteTree(child);
+                  }
+                  if (!file.delete() && file.exists()) throw new RuntimeException("Could not clear skin cache: " + file.getAbsolutePath());
+              }
+
               private Set<String> getFavorites() {
                   Set<String> saved = requireContext().getSharedPreferences("plt_skins", 0).getStringSet("favorites", new HashSet<>());
                   return new HashSet<>(saved);
