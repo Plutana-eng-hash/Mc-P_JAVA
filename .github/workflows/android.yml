@@ -686,7 +686,7 @@ jobs:
           if "getPltDeadzoneScaledAxis" not in joystick:
               joystick = joystick.replace(
                   "import net.kdt.pojavlaunch.utils.MathUtils;",
-                  "import net.kdt.pojavlaunch.utils.MathUtils;\\nimport net.kdt.pojavlaunch.prefs.LauncherPreferences;",
+                  "import net.kdt.pojavlaunch.utils.MathUtils;\nimport net.kdt.pojavlaunch.prefs.LauncherPreferences;",
                   1
               )
               old_axis_methods = """    public double getMagnitude(){
