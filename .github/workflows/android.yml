@@ -2303,7 +2303,8 @@ public class PltSkinFragment extends Fragment {
         if (address == null || address.isEmpty()) return;
         worker.execute(() -> {
             try {
-                Bitmap b = BitmapFactory.decodeByteArray(download(address), 0, download(address).length);
+                byte[] bytes = download(address);
+                Bitmap b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                 main.post(() -> { if (isAdded() && target.getParent() != null && b != null) target.setImageBitmap(b); });
             } catch (Exception ignored) {}
         });
@@ -2439,8 +2440,12 @@ public class PltSkinFragment extends Fragment {
                   if marker not in layout:
                       raise SystemExit("Could not locate controller button to insert Skins entry in " + layout_name)
                   layout = layout.replace(marker, skin_button + marker, 1)
-                  layout = layout.replace('app:layout_constraintTop_toTopOf="parent" />\n\n              <com.kdt.mcgui.LauncherMenuButton\n                  android:id="@+id/controller_button"',
-                                          'app:layout_constraintTop_toBottomOf="@id/skin_library_button" />\n\n              <com.kdt.mcgui.LauncherMenuButton\n                  android:id="@+id/controller_button"', 1)
+                  controller_start = layout.find('android:id="@+id/controller_button"')
+                  controller_end = layout.find('/>', controller_start)
+                  controller_block = layout[controller_start:controller_end]
+                  controller_block = controller_block.replace('app:layout_constraintTop_toTopOf="parent"',
+                                                              'app:layout_constraintTop_toBottomOf="@id/skin_library_button"', 1)
+                  layout = layout[:controller_start] + controller_block + layout[controller_end:]
                   layout_file.write_text(layout)
           PY
       - name: Set up JDK 8 and 21
