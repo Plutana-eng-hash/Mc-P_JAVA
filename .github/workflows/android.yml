@@ -1939,11 +1939,16 @@ jobs:
           # Some upstream revisions share pointer-up and cancel cleanup, so a
           # separate second toggle guard is not always present. Keep the
           # existing cancellation path intact rather than failing the build.
-          control_button = control_button.replace(
+          touch_handler_start = control_button.find("public boolean onTouchEvent(MotionEvent event)")
+          if touch_handler_start < 0:
+              raise SystemExit("Could not find ControlButton touch handler for parent-intercept cleanup")
+          touch_handler = control_button[touch_handler_start:]
+          touch_handler = touch_handler.replace(
               "mActivePointerId = MotionEvent.INVALID_POINTER_ID;",
-              "if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);\n"
+              "if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);\\n"
               "                          mActivePointerId = MotionEvent.INVALID_POINTER_ID;"
           )
+          control_button = control_button[:touch_handler_start] + touch_handler
           control_button_file.write_text(control_button)
 
           # Optional in-game touch-button appearance. Default is deliberately the
