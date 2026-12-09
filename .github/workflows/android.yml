@@ -2678,7 +2678,7 @@ jobs:
                   ("custom_control_button", "Touch Controls", "@drawable/plt_touch_icon"),
                   ("controller_button", "Controller", "@drawable/plt_controller_icon"),
               ):
-                  match = re.search(r'(<com\\.kdt\\.mcgui\\.LauncherMenuButton\\s+android:id="@\\+id/' + view_id + r'".*?)(?=\\s*/>)', layout, re.S)
+                  match = re.search(r'(<com\.kdt\.mcgui\.LauncherMenuButton\s+android:id="@\+id/' + view_id + r'".*?)(?=\s*/>)', layout, re.S)
                   if match is None:
                       raise SystemExit("Missing " + view_id + " in " + layout_name)
                   block = match.group(1)
@@ -2687,9 +2687,9 @@ jobs:
                   if 'android:visibility=' in block:
                       block = re.sub(r'android:visibility="[^"]*"', 'android:visibility="visible"', block)
                   else:
-                      block += '\\n    android:visibility="visible"'
+                      block += '\n    android:visibility="visible"'
                   if 'android:enabled=' not in block:
-                      block += '\\n    android:enabled="true"'
+                      block += '\n    android:enabled="true"'
                   layout = layout[:match.start(1)] + block + layout[match.end(1):]
               layout_file.write_text(layout)
           PY
