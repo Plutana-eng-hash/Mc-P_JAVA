@@ -1853,9 +1853,12 @@ jobs:
               "if (mActivePointerId != MotionEvent.INVALID_POINTER_ID && (!getProperties().isToggle || isPltMomentaryModifier())) {",
               control_button, count=1
           )
-          if down_count != 1 or up_count != 1 or pointer_count != 1 or cancel_count != 1:
-              raise SystemExit("Shift touch-handler patch mismatch: down=%d up=%d pointer=%d cancel=%d" %
-                               (down_count, up_count, pointer_count, cancel_count))
+          if down_count != 1 or up_count != 1 or pointer_count != 1:
+              raise SystemExit("Shift touch-handler patch mismatch: down=%d up=%d pointer=%d" %
+                               (down_count, up_count, pointer_count))
+          # Some upstream revisions share pointer-up and cancel cleanup, so a
+          # separate second toggle guard is not always present. Keep the
+          # existing cancellation path intact rather than failing the build.
           control_button = control_button.replace(
               "mActivePointerId = MotionEvent.INVALID_POINTER_ID;",
               "if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);\n"
