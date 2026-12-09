@@ -541,21 +541,60 @@ jobs:
           hotbar = hotbar_file.read_text()
           old_size = """        marginLayoutParams.width = mWidth = mcScale(180);
                   marginLayoutParams.height = height = mcScale(20);"""
-          new_size = """        // Match the vanilla 9-slot hotbar width, but use a taller invisible
-                  // hit target so taps register reliably near the top/bottom edge.
-                  marginLayoutParams.width = mWidth = mcScale(182);
+          new_size = """        // Add slim arrow hit targets on both sides of the nine inventory slots.
+                  marginLayoutParams.width = mWidth = mcScale(234);
                   marginLayoutParams.height = height = mcScale(44);"""
           if hotbar.count(old_size) != 1:
               raise SystemExit("Could not locate HotbarView touch target dimensions")
           hotbar = hotbar.replace(old_size, new_size, 1)
+          # Draw matching monochrome arrow controls just outside the nine slots.
+          hotbar = hotbar.replace("import android.content.Context;", "import android.content.Context;\nimport android.graphics.Canvas;\nimport android.graphics.Paint;")
+          hotbar_field_marker = "    private int mGuiScale;"
+          if hotbar.count(hotbar_field_marker) != 1:
+              raise SystemExit("Could not locate HotbarView scale fields")
+          hotbar = hotbar.replace(hotbar_field_marker, hotbar_field_marker + """
+              private int mArrowWidth;
+              private int mSlotAreaWidth;
+              private boolean mArrowGesture;
+              private final Paint mArrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+          """, 1)
+          hotbar = hotbar.replace("        marginLayoutParams.height = height = mcScale(44);",
+                                  "        marginLayoutParams.height = height = mcScale(44);\n        mArrowWidth = mcScale(26);\n        mSlotAreaWidth = mcScale(182);", 1)
           hotbar_field_marker = "    private int mLastIndex = -1;"
           if hotbar.count(hotbar_field_marker) != 1:
               raise SystemExit("Could not locate HotbarView selected slot state")
-          hotbar = hotbar.replace(
-              hotbar_field_marker,
-              hotbar_field_marker + "\n    private int mActivePointerId = MotionEvent.INVALID_POINTER_ID;",
-              1
-          )
+          hotbar = hotbar.replace(hotbar_field_marker,
+              hotbar_field_marker + "\n    private int mActivePointerId = MotionEvent.INVALID_POINTER_ID;", 1)
+          draw_marker = "    public void setmLastIndex(int mLastIndex) {"
+          draw_code = """    @Override
+              protected void onDraw(Canvas canvas) {
+                  super.onDraw(canvas);
+                  float cy = getHeight() * 0.5f;
+                  float size = Math.max(5f, getResources().getDisplayMetrics().density * 5f);
+                  float inset = Math.max(2f, getResources().getDisplayMetrics().density * 2f);
+                  mArrowPaint.setStyle(Paint.Style.FILL);
+                  mArrowPaint.setColor(0xCC111111);
+                  canvas.drawRoundRect(inset, inset, mArrowWidth - inset, getHeight() - inset,
+                          size, size, mArrowPaint);
+                  canvas.drawRoundRect(getWidth() - mArrowWidth + inset, inset,
+                          getWidth() - inset, getHeight() - inset, size, size, mArrowPaint);
+                  mArrowPaint.setStyle(Paint.Style.STROKE);
+                  mArrowPaint.setStrokeWidth(Math.max(2f, getResources().getDisplayMetrics().density * 1.8f));
+                  mArrowPaint.setStrokeCap(Paint.Cap.ROUND);
+                  mArrowPaint.setStrokeJoin(Paint.Join.ROUND);
+                  mArrowPaint.setColor(0xFFF5F5F5);
+                  float cxLeft = mArrowWidth * 0.5f;
+                  float cxRight = getWidth() - mArrowWidth * 0.5f;
+                  canvas.drawLine(cxLeft + size * 0.45f, cy - size, cxLeft - size * 0.45f, cy, mArrowPaint);
+                  canvas.drawLine(cxLeft - size * 0.45f, cy, cxLeft + size * 0.45f, cy + size, mArrowPaint);
+                  canvas.drawLine(cxRight - size * 0.45f, cy - size, cxRight + size * 0.45f, cy, mArrowPaint);
+                  canvas.drawLine(cxRight + size * 0.45f, cy, cxRight - size * 0.45f, cy + size, mArrowPaint);
+              }
+
+          """
+          if "protected void onDraw(Canvas canvas)" not in hotbar:
+              if hotbar.count(draw_marker) != 1: raise SystemExit("Could not find HotbarView draw insertion point")
+              hotbar = hotbar.replace(draw_marker, draw_code + draw_marker, 1)
           touch_start = "    @SuppressWarnings(\"ClickableViewAccessibility\") // performClick does not report coordinates.\n    @Override\n    public boolean onTouchEvent(MotionEvent event) {"
           touch_end = "    private boolean isLastEventInGesture(int actionMasked) {"
           if hotbar.count(touch_start) != 1 or hotbar.count(touch_end) != 1:
@@ -569,14 +608,15 @@ jobs:
                   else mDropGesture.submit();
 
                   float x = event.getX(pointerIndex);
-                  if (x < 0 || x >= mWidth || mWidth <= 0) {
+                  if (x < mArrowWidth || x >= mWidth - mArrowWidth || mWidth <= 0) {
                       mDropGesture.cancel();
                       return true;
                   }
 
-                  // Equal-width hit zones ensure each of the nine slots is selectable.
+                  // The center area maps exactly to the nine inventory slots.
+                  float slotX = x - mArrowWidth;
                   int hotbarIndex = Math.min(HOTBAR_KEYS.length - 1,
-                          (int) (x * HOTBAR_KEYS.length / (float) mWidth));
+                          (int) (slotX * HOTBAR_KEYS.length / (float) mSlotAreaWidth));
                   if (hotbarIndex == mLastIndex) {
                       if (hasDoubleTapped && !LauncherPreferences.PREF_DISABLE_SWAP_HAND) {
                           CallbackBridge.sendKeyPress(LwjglGlfwKeycode.GLFW_KEY_F);
@@ -603,11 +643,26 @@ jobs:
                   final int action = event.getActionMasked();
                   final boolean hasDoubleTapped = mDoubleTapDetector.onTouchEvent(event);
                   switch (action) {
-                      case MotionEvent.ACTION_DOWN:
+                      case MotionEvent.ACTION_DOWN: {
                           mActivePointerId = event.getPointerId(0);
+                          float downX = event.getX(0);
+                          if (downX < mArrowWidth || downX >= mWidth - mArrowWidth) {
+                              int current = mLastIndex < 0 ? 0 : mLastIndex;
+                              int next = downX < mArrowWidth
+                                  ? (current + HOTBAR_KEYS.length - 1) % HOTBAR_KEYS.length
+                                  : (current + 1) % HOTBAR_KEYS.length;
+                              mLastIndex = next;
+                              CallbackBridge.sendKeyPress(HOTBAR_KEYS[next]);
+                              mArrowGesture = true;
+                              mDropGesture.cancel();
+                              return true;
+                          }
+                          mArrowGesture = false;
                           return updateHotbarSlot(event, 0, false, hasDoubleTapped);
+                      }
 
                       case MotionEvent.ACTION_MOVE: {
+                          if (mArrowGesture) return true;
                           int pointerIndex = event.findPointerIndex(mActivePointerId);
                           if (pointerIndex < 0) return true;
                           return updateHotbarSlot(event, pointerIndex, false, hasDoubleTapped);
@@ -625,6 +680,12 @@ jobs:
                           return true;
 
                       case MotionEvent.ACTION_UP:
+                          if (mArrowGesture) {
+                              mArrowGesture = false;
+                              mDropGesture.cancel();
+                              mActivePointerId = MotionEvent.INVALID_POINTER_ID;
+                              return true;
+                          }
                           if (mActivePointerId != MotionEvent.INVALID_POINTER_ID) {
                               updateHotbarSlot(event, event.getActionIndex(), true, hasDoubleTapped);
                           }
