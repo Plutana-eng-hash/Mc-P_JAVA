@@ -2216,14 +2216,14 @@ jobs:
                   status = label("Choose a skin below or import a PNG.", 12, false); previewCard.addView(status);
                   addGap(root, 10);
                   LinearLayout actions = new LinearLayout(requireContext());
-                  Button importButton = action("Import PNG"); Button save = action("Save to library"); Button apply = action("Apply to account");
+                  Button importButton = action("Import PNG"); Button save = action("Save to library"); Button apply = action("Apply in-game");
                   actions.addView(importButton, new LinearLayout.LayoutParams(0, dp(46), 1));
                   LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(46), 1); sp.leftMargin = dp(6); actions.addView(save, sp);
                   LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, dp(46), 1); ap.leftMargin = dp(6); actions.addView(apply, ap);
                   previewCard.addView(actions);
                   importButton.setOnClickListener(v -> importSkin.launch(new String[]{"image/png"}));
                   save.setOnClickListener(v -> saveSelected());
-                  apply.setOnClickListener(v -> uploadSelected());
+                  apply.setOnClickListener(v -> applySelectedToLocalPlayer());
           
                   addGap(root, 16);
                   LinearLayout filter = new LinearLayout(requireContext());
@@ -2401,43 +2401,45 @@ jobs:
                   } catch (Exception e) { Toast.makeText(requireContext(), "Could not save skin.", Toast.LENGTH_SHORT).show(); }
               }
           
-              private void uploadSelected() {
+              private void applySelectedToLocalPlayer() {
                   if (selectedFile == null || !selectedFile.exists()) {
                       Toast.makeText(requireContext(), "Select or import a skin first.", Toast.LENGTH_SHORT).show(); return;
                   }
-                  MinecraftAccount account = PojavProfile.getCurrentProfileContent(requireContext(), null);
-                  if (account == null || account.isLocal() || !account.isMicrosoft || account.accessToken == null || "0".equals(account.accessToken)) {
-                      new androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                          .setTitle("Microsoft account required")
-                          .setMessage("Plt-JAVA Local Account can preview and save skins in its library, but Mojang's official skin upload requires a Java account with a valid Microsoft/Minecraft access token. Saving here does not change the offline player's in-game skin.")
-                          .setPositiveButton("OK", null).show();
-                      return;
+                  final MinecraftAccount account = PojavProfile.getCurrentProfileContent(requireContext(), null);
+                  if (account == null || account.username == null || account.username.trim().isEmpty()) {
+                      Toast.makeText(requireContext(), "Choose a Local Account first.", Toast.LENGTH_LONG).show(); return;
                   }
-                  final File file = selectedFile;
-                  final String variant = selectedVariant;
-                  status.setText("Uploading skin to your Minecraft profile…");
+                  final String playerName = account.username.trim();
+                  final File source = selectedFile;
+                  status.setText("Applying skin to " + playerName + "…");
                   worker.execute(() -> {
-                      HttpURLConnection c = null;
                       try {
-                          String boundary = "PltSkin" + System.currentTimeMillis();
-                          c = (HttpURLConnection)new URL("https://api.minecraftservices.com/minecraft/profile/skins").openConnection();
-                          c.setRequestMethod("POST"); c.setDoOutput(true); c.setConnectTimeout(15000); c.setReadTimeout(20000);
-                          c.setRequestProperty("Authorization", "Bearer " + account.accessToken);
-                          c.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
-                          try (OutputStream out = c.getOutputStream()) {
-                              out.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"variant\"\r\n\r\n"+variant+"\r\n").getBytes("UTF-8"));
-                              out.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"skin.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes("UTF-8"));
-                              try (InputStream in = new java.io.FileInputStream(file)) { byte[] b=new byte[8192]; int n; while((n=in.read(b))!=-1) out.write(b,0,n); }
-                              out.write(("\r\n--"+boundary+"--\r\n").getBytes("UTF-8"));
+                          net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile profile =
+                              net.kdt.pojavlaunch.value.launcherprofiles.LauncherProfiles.getCurrentProfile();
+                          File gameDir = Tools.getGameDirPath(profile);
+                          File localSkins = new File(gameDir, "CustomSkinLoader/LocalSkin/skins");
+                          if (!localSkins.exists() && !localSkins.mkdirs()) throw new IOException("Cannot create local skin folder");
+                          File target = new File(localSkins, playerName.replaceAll("[^A-Za-z0-9_]", "_") + ".png");
+                          try (InputStream in = new java.io.FileInputStream(source); FileOutputStream out = new FileOutputStream(target)) {
+                              byte[] b = new byte[8192]; int n; while ((n = in.read(b)) != -1) out.write(b, 0, n);
                           }
-                          int code = c.getResponseCode();
-                          main.post(() -> { if (isAdded()) status.setText(code>=200 && code<300 ?
-                              "Skin uploaded to your Minecraft profile." : "Upload failed (HTTP " + code + "). Check account ownership and try again."); });
-                      } catch (Exception e) { main.post(() -> { if (isAdded()) status.setText("Skin upload failed. Check your connection and account session."); }); }
-                      finally { if (c != null) c.disconnect(); }
+                          requireContext().getSharedPreferences("plt_skins", 0).edit()
+                              .putString("selected_name", selectedName)
+                              .putString("selected_file", target.getAbsolutePath())
+                              .putString("selected_variant", selectedVariant)
+                              .putString("applied_username", playerName)
+                              .apply();
+                          main.post(() -> {
+                              if (!isAdded()) return;
+                              status.setText("Local skin copied for " + playerName + ". Restart/rejoin the world to refresh it. CustomSkinLoader must be installed in this Minecraft profile to display local skins.");
+                              Toast.makeText(requireContext(), "Skin applied to the local skin folder.", Toast.LENGTH_LONG).show();
+                          });
+                      } catch (Exception e) {
+                          main.post(() -> { if (isAdded()) status.setText("Could not apply local skin: " + e.getMessage()); });
+                      }
                   });
               }
-          
+
               private Set<String> getFavorites() {
                   Set<String> saved = requireContext().getSharedPreferences("plt_skins", 0).getStringSet("favorites", new HashSet<>());
                   return new HashSet<>(saved);
