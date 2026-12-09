@@ -2231,7 +2231,8 @@ jobs:
                   LinearLayout previewCard = new LinearLayout(requireContext());
                   previewCard.setOrientation(LinearLayout.VERTICAL); previewCard.setPadding(dp(14), dp(14), dp(14), dp(14));
                   previewCard.setBackground(panel(0xFF151515, 0xFF555555));
-                  boolean wideLayout = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;\n                  LinearLayout content = new LinearLayout(requireContext());\n                  content.setOrientation(wideLayout ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);\n                  root.addView(content, new LinearLayout.LayoutParams(-1, -2));\n                  content.addView(previewCard, wideLayout ? new LinearLayout.LayoutParams(0, -2, 1f) : new LinearLayout.LayoutParams(-1, -2));
+                  boolean wideLayout = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+                  LinearLayout content = new LinearLayout(requireContext());\n                  content.setOrientation(wideLayout ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);\n                  root.addView(content, new LinearLayout.LayoutParams(-1, -2));\n                  content.addView(previewCard, wideLayout ? new LinearLayout.LayoutParams(0, -2, 1f) : new LinearLayout.LayoutParams(-1, -2));
                   previewCard.addView(label("SELECTED SKIN", 11, true));
                   preview = new ImageView(requireContext()); preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
                   preview.setBackground(panel(0xFF090909, 0xFF333333));
@@ -2269,7 +2270,8 @@ jobs:
                   Button fav = action(favoritesOnly ? "All skins" : "Favorites");
                   filter.addView(fav, new LinearLayout.LayoutParams(dp(112), dp(42)));
                   fav.setOnClickListener(v -> { favoritesOnly = !favoritesOnly; fav.setText(favoritesOnly ? "All skins" : "Favorites"); renderCatalog(); });
-                  LinearLayout catalogColumn = new LinearLayout(requireContext());\n                  catalogColumn.setOrientation(LinearLayout.VERTICAL);\n                  LinearLayout.LayoutParams catalogParams = wideLayout ? new LinearLayout.LayoutParams(0, -2, 1f) : new LinearLayout.LayoutParams(-1, -2);\n                  catalogParams.leftMargin = wideLayout ? dp(10) : 0;\n                  content.addView(catalogColumn, catalogParams);\n                  catalogColumn.addView(filter);
+                  LinearLayout catalogColumn = new LinearLayout(requireContext());
+                  catalogColumn.setOrientation(LinearLayout.VERTICAL);\n                  LinearLayout.LayoutParams catalogParams = wideLayout ? new LinearLayout.LayoutParams(0, -2, 1f) : new LinearLayout.LayoutParams(-1, -2);\n                  catalogParams.leftMargin = wideLayout ? dp(10) : 0;\n                  content.addView(catalogColumn, catalogParams);\n                  catalogColumn.addView(filter);
                   catalogColumn.addView(label("Community skins by Mosaicary · 64px Java-compatible skins", 11, false));
                   addGap(root, 8);
                   grid = new LinearLayout(requireContext()); grid.setOrientation(LinearLayout.VERTICAL); catalogColumn.addView(grid);
