@@ -2475,13 +2475,19 @@ jobs:
                               net.kdt.pojavlaunch.value.launcherprofiles.LauncherProfiles.getCurrentProfile();
                           File gameDir = Tools.getGameDirPath(profile);
                           File versionsDir = new File(gameDir, "versions");
-                          String versionId = account.selectedVersion == null ? "" : account.selectedVersion;
+                          // The selected Minecraft version belongs to the launcher's
+                          // MinecraftProfile, NOT the login MinecraftAccount. Reading
+                          // account.selectedVersion made valid Forge profiles look vanilla.
+                          String versionId = profile == null || profile.lastVersionId == null
+                              ? "" : profile.lastVersionId.trim();
+                          if (versionId.isEmpty()) throw new IOException("No Minecraft version is selected in the launcher.");
                           File versionJson = new File(new File(versionsDir, versionId), versionId + ".json");
                           JSONObject metadata = versionJson.isFile()
                               ? new JSONObject(new String(readAll(new java.io.FileInputStream(versionJson)), "UTF-8"))
                               : new JSONObject();
-                          String libraries = metadata.optJSONArray("libraries") == null ? "" : metadata.optJSONArray("libraries").toString();
-                          String lower = (versionId + " " + libraries).toLowerCase(java.util.Locale.ROOT);
+                          // Inspect the complete version JSON as Forge metadata can be
+                          // represented in arguments, libraries, or inherited profile data.
+                          String lower = (versionId + " " + metadata.toString()).toLowerCase(java.util.Locale.ROOT);
                           String loader = lower.contains("fabric-loader") ? "fabric"
                               : lower.contains("neoforge") ? "neoforge"
                               : lower.contains("forge") ? "forge"
