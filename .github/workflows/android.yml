@@ -2943,8 +2943,9 @@ jobs:
                       mLastIndex = -1;
                       mDropGesture.cancel();
                       post(() -> {
+                          // The arrows belong to the in-world HUD, not the title/menu screens.
+                          setVisibility(isGrabbing ? View.VISIBLE : View.GONE);
                           if (isGrabbing) {
-                              setVisibility(View.VISIBLE);
                               setAlpha(1.0f);
                               bringToFront();
                               invalidate();
@@ -2978,7 +2979,8 @@ jobs:
           old_attach = """        repositionView();
                   CallbackBridge.addGrabListener(mGrabListener);"""
           new_attach = """        repositionView();
-                  setVisibility(View.VISIBLE);
+                  // Start hidden on the title/menu screen; show only when a world grabs input.
+                  setVisibility(CallbackBridge.isGrabbing() ? View.VISIBLE : View.GONE);
                   setClickable(true);
                   CallbackBridge.addGrabListener(mGrabListener);"""
           if old_attach in source:
