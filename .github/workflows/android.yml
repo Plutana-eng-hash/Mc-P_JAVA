@@ -2931,7 +2931,7 @@ jobs:
           if hotbar_import not in controls:
               controls = controls.replace(
                   "import net.kdt.pojavlaunch.customcontrols.buttons.ControlInterface;",
-                  "import net.kdt.pojavlaunch.customcontrols.buttons.ControlInterface;\\n" + hotbar_import,
+                  "import net.kdt.pojavlaunch.customcontrols.buttons.ControlInterface;\n" + hotbar_import,
                   1
               )
           method_anchor = "    public void setControlVisible(boolean isVisible) {"
