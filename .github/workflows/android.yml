@@ -151,8 +151,8 @@ jobs:
           # callback so the UI can recover and show the real cause.
           downloader = downloader_file.read_text()
           downloader, validation_error_count = re.subn(
-              r'(?s)(catch \(Exception e\) \{\s*)Tools\.showErrorRemote\([^;]+;\s*(\})',
-              r'\1listener.onDownloadFailed(e);\n\2',
+              r'(?s)(catch \(Exception e\) \{\s*)Tools\.showErrorRemote\(.*?\);',
+              r'\1listener.onDownloadFailed(e);',
               downloader,
               count=1
           )
