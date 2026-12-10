@@ -3104,6 +3104,8 @@ jobs:
           PY
       - name: Apply draggable overlay layout editor
         run: python3 .github/scripts/overlay_layout.py
+      - name: Apply controller battery runtime overlay
+        run: python3 .github/scripts/overlay_runtime.py
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
         with:
