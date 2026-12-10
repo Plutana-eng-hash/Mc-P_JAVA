@@ -2814,7 +2814,30 @@ jobs:
                   button.set(ANDROID + "clickable", "true")
                   row.append(button)
               root_view.append(row)
+
+              # Center the Skins icon and label as one clean vertical group.
+              skin = root_view.find(".//*[@"+ANDROID+"id='@+id/skin_library_button']")
+              if skin is None:
+                  raise SystemExit("Missing skin_library_button in " + layout_name)
+              skin.attrib.pop(ANDROID + "drawableStart", None)
+              skin.set(ANDROID + "drawableTop", "@drawable/plt_skin_icon")
+              skin.set(ANDROID + "drawablePadding", "3dp")
+              skin.set(ANDROID + "gravity", "center")
+              skin.set(ANDROID + "textAlignment", "center")
+              skin.set(ANDROID + "paddingStart", "6dp")
+              skin.set(ANDROID + "paddingEnd", "6dp")
+              skin.set(ANDROID + "minHeight", "58dp")
               tree.write(layout_file, encoding="utf-8", xml_declaration=True)
+
+          # A clearer pixel-built Minecraft player silhouette, not a gamepad icon.
+          (res_root / "drawable/plt_skin_icon.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.25"
+                  android:strokeLineCap="square" android:strokeLineJoin="miter"
+                  android:pathData="M8,2.5 H16 V9 H8 Z M6,10 H18 V15 H15 V21.5 H12 V16 H9 V21.5 H6 V15 H3 V10 H6 Z"/>
+          </vector>
+          """)
           PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
