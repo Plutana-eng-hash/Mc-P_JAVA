@@ -3102,6 +3102,8 @@ jobs:
 
           path.write_text(source)
           PY
+      - name: Apply draggable overlay layout editor
+        run: python3 .github/scripts/overlay_layout.py
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
         with:
