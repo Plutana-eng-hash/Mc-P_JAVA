@@ -554,7 +554,7 @@ jobs:
           old_size = """        marginLayoutParams.width = mWidth = mcScale(180);
                   marginLayoutParams.height = height = mcScale(20);"""
           new_size = """        // Add slim arrow hit targets on both sides of the nine inventory slots.
-                  marginLayoutParams.width = mWidth = mcScale(234);
+                  marginLayoutParams.width = mWidth = mcScale(246);
                   marginLayoutParams.height = height = mcScale(44);"""
           if hotbar.count(old_size) != 1:
               raise SystemExit("Could not locate HotbarView touch target dimensions")
@@ -571,7 +571,7 @@ jobs:
               private final Paint mArrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
           """, 1)
           hotbar = hotbar.replace("        marginLayoutParams.height = height = mcScale(44);",
-                                  "        marginLayoutParams.height = height = mcScale(44);\n        mArrowWidth = mcScale(26);\n        mSlotAreaWidth = mcScale(182);", 1)
+                                  "        marginLayoutParams.height = height = mcScale(44);\n        mArrowWidth = mcScale(32);\n        mSlotAreaWidth = mcScale(182);", 1)
           hotbar_field_marker = "    private int mLastIndex = -1;"
           if hotbar.count(hotbar_field_marker) != 1:
               raise SystemExit("Could not locate HotbarView selected slot state")
@@ -585,12 +585,18 @@ jobs:
                   float size = Math.max(5f, getResources().getDisplayMetrics().density * 5f);
                   float inset = Math.max(2f, getResources().getDisplayMetrics().density * 2f);
                   mArrowPaint.setStyle(Paint.Style.FILL);
-                  mArrowPaint.setColor(0xCC111111);
+                  mArrowPaint.setColor(0xD9101010);
                   canvas.drawRoundRect(inset, inset, mArrowWidth - inset, getHeight() - inset,
                           size, size, mArrowPaint);
                   canvas.drawRoundRect(getWidth() - mArrowWidth + inset, inset,
                           getWidth() - inset, getHeight() - inset, size, size, mArrowPaint);
                   mArrowPaint.setStyle(Paint.Style.STROKE);
+                  mArrowPaint.setStrokeWidth(Math.max(1f, getResources().getDisplayMetrics().density));
+                  mArrowPaint.setColor(0x99FFFFFF);
+                  canvas.drawRoundRect(inset, inset, mArrowWidth - inset, getHeight() - inset,
+                          size, size, mArrowPaint);
+                  canvas.drawRoundRect(getWidth() - mArrowWidth + inset, inset,
+                          getWidth() - inset, getHeight() - inset, size, size, mArrowPaint);
                   mArrowPaint.setStrokeWidth(Math.max(2f, getResources().getDisplayMetrics().density * 1.8f));
                   mArrowPaint.setStrokeCap(Paint.Cap.ROUND);
                   mArrowPaint.setStrokeJoin(Paint.Join.ROUND);
