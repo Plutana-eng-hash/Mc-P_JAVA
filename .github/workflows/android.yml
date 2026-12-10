@@ -2651,7 +2651,7 @@ jobs:
                   final String playerName = account.username.trim();
                   final File source = selectedFile;
                   final String variant = selectedVariant;
-                  status.setText("Installing local skin support and applying skin…");
+                  status.setText("Preparing your skin for the next Minecraft launch…");
                   worker.execute(() -> {
                       try {
                           net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile profile =
@@ -2675,7 +2675,15 @@ jobs:
                               : lower.contains("neoforge") ? "neoforge"
                               : lower.contains("forge") ? "forge"
                               : lower.contains("quilt") ? "quilt" : "";
-                          if (loader.isEmpty()) throw new IOException("This Minecraft profile is vanilla. Local in-game skins need a compatible client skin mod; choose a Forge, Fabric, NeoForge or Quilt profile first.");
+                          if (loader.isEmpty()) {
+                              // Vanilla/offline profiles use Plt-JAVA's launch-time skin property.
+                              main.post(() -> {
+                                  if (!isAdded()) return;
+                                  status.setText("Saved as your automatic Vanilla/offline skin. Launch Minecraft to load it — no skin mod is needed.");
+                                  Toast.makeText(requireContext(), "Skin saved for your next Vanilla/offline launch.", Toast.LENGTH_LONG).show();
+                              });
+                              return;
+                          }
                           String mcVersion = metadata.optString("inheritsFrom", "");
                           if (mcVersion.isEmpty()) {
                               java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\\d+\\.\\d+(?:\\.\\d+)?").matcher(versionId);
