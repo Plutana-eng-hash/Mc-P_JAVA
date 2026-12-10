@@ -27,7 +27,9 @@ helper = """
         }
 
         void setBattery(float capacity, boolean isCharging) {
-            bars = Math.max(0, Math.min(5, (int) Math.ceil(capacity * 5f)));
+            int nextBars = Math.max(0, Math.min(5, (int) Math.ceil(capacity * 5f)));
+            if (bars == nextBars && charging == isCharging) return;
+            bars = nextBars;
             charging = isCharging;
             activeBar = 0;
             blink = true;
@@ -85,14 +87,7 @@ helper = """
                 float capacity = state.getCapacity();
                 if (Float.isNaN(capacity) || capacity < 0f || capacity > 1f) continue;
                 int percent = Math.max(0, Math.min(100, Math.round(capacity * 100f)));
-                boolean charging = false;
-                try {
-                    Object status = state.getClass().getMethod("getStatus").invoke(state);
-                    String statusName = String.valueOf(status).toLowerCase(java.util.Locale.ROOT);
-                    charging = statusName.contains("charg") && !statusName.contains("not_charging");
-                } catch (Throwable ignoredStatus) {
-                    // Some Android input drivers expose capacity but not charging state.
-                }
+                boolean charging = state.getStatus() == android.hardware.BatteryState.STATUS_CHARGING;
                 if (pltBatteryDrawable == null) pltBatteryDrawable = new PltBatteryDrawable(this);
                 pltBatteryDrawable.setBattery(capacity, charging);
                 return "BAT " + percent + "%";
