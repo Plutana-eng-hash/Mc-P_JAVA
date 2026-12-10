@@ -2959,21 +2959,15 @@ jobs:
           # The arrows must change the game's selected slot, not calculate from
           # a stale local slot index. GLFW scroll is Minecraft's native hotbar
           # selection input and stays synchronized with wheel/controller input.
-          old_arrow = """                          int current = mLastIndex < 0 ? 0 : mLastIndex;
-                                      int next = downX < mArrowWidth
-                                          ? (current + HOTBAR_KEYS.length - 1) % HOTBAR_KEYS.length
-                                          : (current + 1) % HOTBAR_KEYS.length;
-                                      mLastIndex = next;
-                                      CallbackBridge.sendKeyPress(HOTBAR_KEYS[next]);"""
-          new_arrow = """                          // Left arrow = previous slot; right arrow = next slot.
-                                      // Use the game's native scroll input so arrows,
-                                      // wheel and controller selection never desynchronize.
-                                      CallbackBridge.sendScroll(0, downX < mArrowWidth ? 1f : -1f);"""
-          if old_arrow not in source:
-              if "CallbackBridge.sendScroll(0, downX < mArrowWidth ? 1f : -1f);" not in source:
-                  raise SystemExit("Could not locate hotbar arrow key-selection handler")
-          else:
-              source = source.replace(old_arrow, new_arrow, 1)
+          import re
+          arrow_pattern = r"int current = mLastIndex < 0 \\? 0 : mLastIndex;\\s*int next = downX < mArrowWidth\\s*\\?\\s*\\(current \\+ HOTBAR_KEYS\\.length - 1\\) % HOTBAR_KEYS\\.length\\s*:\\s*\\(current \\+ 1\\) % HOTBAR_KEYS\\.length;\\s*mLastIndex = next;\\s*CallbackBridge\\.sendKeyPress\\(HOTBAR_KEYS\\[next\\]\\);"
+          new_arrow = """// Left arrow = previous slot; right arrow = next slot.
+                          // Use Minecraft's native scroll input to keep the
+                          // selected slot synchronized with wheel/controller input.
+                          CallbackBridge.sendScroll(0, downX < mArrowWidth ? 1f : -1f);"""
+          source, arrow_count = re.subn(arrow_pattern, lambda _: new_arrow, source, count=1)
+          if arrow_count != 1 and "CallbackBridge.sendScroll(0, downX < mArrowWidth ? 1f : -1f);" not in source:
+              raise SystemExit("Could not locate hotbar arrow key-selection handler")
 
           # Ensure the overlay is drawn and receives taps after it is attached.
           old_attach = """        repositionView();
