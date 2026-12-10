@@ -306,13 +306,10 @@ jobs:
           )
           if skin_args_count != 1:
               raise SystemExit("Could not locate Minecraft user_properties argument for local skin injection")
-          tools, skin_helper_count = re.subn(
-              r'(?m)^\s*public static String\[\] getMinecraftClientArgs\(',
-              skin_helper + '          public static String[] getMinecraftClientArgs(',
-              tools, count=1
-          )
-          if skin_helper_count != 1:
-              raise SystemExit("Could not insert the built-in local skin texture provider")
+          skin_method_marker = "public static String[] getMinecraftClientArgs("
+          if tools.count(skin_method_marker) != 1:
+              raise SystemExit("Could not locate Minecraft client argument builder for local skin injection")
+          tools = tools.replace(skin_method_marker, skin_helper + "          public static String[] getMinecraftClientArgs(", 1)
           tools_file.write_text(tools)
 
           # Plt-JAVA monochrome launcher layout and direct controller access.
