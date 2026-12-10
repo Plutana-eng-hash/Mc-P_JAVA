@@ -2922,6 +2922,52 @@ jobs:
                   }"""
               surface = surface[:end] + addition + surface[end:]
           surface_file.write_text(surface)
+
+          # Keep the inventory arrows in sync with the same visibility toggle
+          # used by the on-screen touch controls / controller button.
+          controls_file = root / "customcontrols/ControlLayout.java"
+          controls = controls_file.read_text()
+          hotbar_import = "import net.kdt.pojavlaunch.customcontrols.mouse.HotbarView;"
+          if hotbar_import not in controls:
+              controls = controls.replace(
+                  "import net.kdt.pojavlaunch.customcontrols.buttons.ControlInterface;",
+                  "import net.kdt.pojavlaunch.customcontrols.buttons.ControlInterface;\\n" + hotbar_import,
+                  1
+              )
+          method_anchor = "    public void setControlVisible(boolean isVisible) {"
+          helper = """    private void updateHotbarArrowVisibility(View view, boolean visible) {
+              if (view instanceof HotbarView) {
+                  view.setVisibility(visible && isGrabbing() ? View.VISIBLE : View.GONE);
+                  return;
+              }
+              if (view instanceof android.view.ViewGroup) {
+                  android.view.ViewGroup group = (android.view.ViewGroup) view;
+                  for (int i = 0; i < group.getChildCount(); i++) {
+                      updateHotbarArrowVisibility(group.getChildAt(i), visible);
+                  }
+              }
+          }
+
+"""
+          if "private void updateHotbarArrowVisibility(" not in controls:
+              if method_anchor not in controls:
+                  raise SystemExit("Could not locate ControlLayout.setControlVisible")
+              controls = controls.replace(method_anchor, helper + method_anchor, 1)
+          visibility_anchor = """		for(ControlInterface button : getButtonChildren()){
+			button.setVisible(((button.getProperties().displayInGame && isGrabbing()) || (button.getProperties().displayInMenu && !isGrabbing())) && isVisible);
+		}
+	}"""
+          visibility_replacement = """		for(ControlInterface button : getButtonChildren()){
+			button.setVisible(((button.getProperties().displayInGame && isGrabbing()) || (button.getProperties().displayInMenu && !isGrabbing())) && isVisible);
+		}
+            // The hotbar arrows follow the same controller/touch-UI visibility switch.
+            updateHotbarArrowVisibility(getRootView(), isVisible);
+	}"""
+          if visibility_anchor in controls:
+              controls = controls.replace(visibility_anchor, visibility_replacement, 1)
+          elif "updateHotbarArrowVisibility(getRootView(), isVisible);" not in controls:
+              raise SystemExit("Could not locate ControlLayout visibility loop")
+          controls_file.write_text(controls)
           PY
       - name: Repair hotbar arrow input and in-game visibility
         shell: bash
