@@ -984,11 +984,27 @@ jobs:
           # then reveal them immediately when the player touches the screen.
           surface_file = root / "MinecraftGLSurface.java"
           surface = surface_file.read_text()
-          helper = """    private void setTouchControlsVisible(boolean visible) {
+          helper = """    private void setHotbarArrowVisibility(android.view.View view, boolean visible) {
+                if (view instanceof net.kdt.pojavlaunch.customcontrols.mouse.HotbarView) {
+                    view.setVisibility(visible && CallbackBridge.isGrabbing() ? View.VISIBLE : View.GONE);
+                    return;
+                }
+                if (view instanceof android.view.ViewGroup) {
+                    android.view.ViewGroup group = (android.view.ViewGroup) view;
+                    for (int i = 0; i < group.getChildCount(); i++) {
+                        setHotbarArrowVisibility(group.getChildAt(i), visible);
+                    }
+                }
+            }
+
+            private void setTouchControlsVisible(boolean visible) {
                 if (!visible && !LauncherPreferences.DEFAULT_PREF.getBoolean("autoHideTouchControls", true)) return;
                 if (getParent() instanceof ControlLayout) {
                     ((ControlLayout) getParent()).setControlVisible(visible);
                 }
+                // The hotbar arrows are touch-only controls and follow the same
+                // gamepad activity switch as the other on-screen controls.
+                setHotbarArrowVisibility(getRootView(), visible && CallbackBridge.isGrabbing());
             }
 
             """
