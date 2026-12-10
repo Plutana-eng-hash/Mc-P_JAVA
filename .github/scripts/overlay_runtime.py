@@ -10,25 +10,24 @@ if field_anchor not in s:
 
 helper = """
     private String pltConnectedControllerBatteryLabel() {
+        if (android.os.Build.VERSION.SDK_INT < 31) return "";
         for (int deviceId : android.view.InputDevice.getDeviceIds()) {
             android.view.InputDevice device = android.view.InputDevice.getDevice(deviceId);
-            if (device == null || (device.getSources() &
+            if (device == null || device.isVirtual() || (device.getSources() &
                     (android.view.InputDevice.SOURCE_GAMEPAD | android.view.InputDevice.SOURCE_JOYSTICK)) == 0) {
                 continue;
             }
             try {
-                Object state = android.view.InputDevice.class.getMethod("getBatteryState").invoke(device);
-                Object capacity = state.getClass().getMethod("getCapacity").invoke(state);
-                if (capacity instanceof Float) {
-                    int percent = Math.max(0, Math.min(100, Math.round(((Float) capacity) * 100f)));
-                    return "BAT " + percent + "%";
-                }
-                if (capacity instanceof Number) {
-                    int percent = Math.max(0, Math.min(100, ((Number) capacity).intValue()));
-                    return "BAT " + percent + "%";
-                }
+                android.hardware.BatteryState state = device.getBatteryState();
+                if (state == null || !state.isPresent()) continue;
+                float capacity = state.getCapacity();
+                // NaN and negative values mean Android cannot read the controller battery.
+                // Do not turn those invalid values into a misleading 0%.
+                if (Float.isNaN(capacity) || capacity < 0f || capacity > 1f) continue;
+                int percent = Math.max(0, Math.min(100, Math.round(capacity * 100f)));
+                return "BAT " + percent + "%";
             } catch (Throwable ignored) {
-                // Older Android versions or controllers may not expose battery information.
+                // The controller or Android input driver does not expose battery telemetry.
             }
         }
         return "";
