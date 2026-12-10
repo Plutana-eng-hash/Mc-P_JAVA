@@ -253,7 +253,7 @@ jobs:
                                           while ((line = reader.readLine()) != null && !line.isEmpty()) {}
                                           File currentSkin = new File(DIR_DATA, "files/skins/selected-skin.png");
                                           if (!currentSkin.isFile()) {
-                                              socket.getOutputStream().write("HTTP/1.1 404 Not Found\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                                              socket.getOutputStream().write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
                                               return;
                                           }
                                           byte[] imageBytes;
@@ -264,8 +264,8 @@ jobs:
                                               imageBytes = output.toByteArray();
                                           }
                                           java.io.OutputStream output = socket.getOutputStream();
-                                          String headers = "HTTP/1.1 200 OK\\r\\nContent-Type: image/png\\r\\nCache-Control: no-store\\r\\nContent-Length: "
-                                              + imageBytes.length + "\\r\\nConnection: close\\r\\n\\r\\n";
+                                          String headers = "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nCache-Control: no-store\r\nContent-Length: "
+                                              + imageBytes.length + "\r\nConnection: close\r\n\r\n";
                                           output.write(headers.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
                                           output.write(imageBytes); output.flush();
                                       } catch (Exception ignored) {}
@@ -287,12 +287,12 @@ jobs:
                       } catch (Exception ignored) {}
                   }
                   String uuid = profileId == null ? "00000000000000000000000000000000" : profileId.replace("-", "");
-                  String payload = "{\\"timestamp\\":" + System.currentTimeMillis()
-                      + ",\\"profileId\\":\\"" + uuid + "\\",\\"profileName\\":" + new com.google.gson.Gson().toJson(username)
-                      + ",\\"textures\\":{\\"SKIN\\":{\\"url\\":\\"http://127.0.0.1:" + pltSkinServerPort
-                      + "/skin.png\\",\\"metadata\\":{\\"model\\":\\"" + model + "\\"}}}}";
+                  String payload = "{\"timestamp\":" + System.currentTimeMillis()
+                      + ",\"profileId\":\"" + uuid + "\",\"profileName\":" + new com.google.gson.Gson().toJson(username)
+                      + ",\"textures\":{\"SKIN\":{\"url\":\"http://127.0.0.1:" + pltSkinServerPort
+                      + "/skin.png\",\"metadata\":{\"model\":\"" + model + "\"}}}}";
                   String encoded = android.util.Base64.encodeToString(payload.getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.NO_WRAP);
-                  return "{\\"textures\\":[{\\"name\\":\\"textures\\",\\"value\\":\\"" + encoded + "\\"}]}";
+                  return "{\"textures\":[{\"name\":\"textures\",\"value\":\"" + encoded + "\"}]}";
               } catch (Exception error) {
                   android.util.Log.w("PltSkin", "Could not prepare local skin properties", error);
                   return "{}";
@@ -300,14 +300,14 @@ jobs:
           }
           """
           tools, skin_args_count = re.subn(
-              r'varArgMap\\.put\\("user_properties", "\\{\\}"\\);',
+              r'varArgMap\.put\("user_properties", "\{\}"\);',
               'varArgMap.put("user_properties", pltSkinProperties(username, profile.profileId));',
               tools, count=1
           )
           if skin_args_count != 1:
               raise SystemExit("Could not locate Minecraft user_properties argument for local skin injection")
           tools, skin_helper_count = re.subn(
-              r'(?m)^\\s*public static String\\[\\] getMinecraftClientArgs\\(',
+              r'(?m)^\s*public static String\[\] getMinecraftClientArgs\(',
               skin_helper + '          public static String[] getMinecraftClientArgs(',
               tools, count=1
           )
