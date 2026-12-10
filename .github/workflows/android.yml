@@ -3169,3 +3169,11 @@ jobs:
           prerelease: true
           generate_release_notes: false
           files: dist/Plt-JAVA.apk
+
+      - name: Upload installable APK as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Plt-JAVA-APK
+          path: dist/Plt-JAVA.apk
+          if-no-files-found: error
+          retention-days: 30
