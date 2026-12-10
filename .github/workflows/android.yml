@@ -2838,6 +2838,46 @@ jobs:
                   android:pathData="M8,2.5 H16 V9 H8 Z M6,10 H18 V15 H15 V21.5 H12 V16 H9 V21.5 H6 V15 H3 V10 H6 Z"/>
           </vector>
           """)
+          # Final home-screen spacing pass: remove the large hero banner,
+          # keep the compact PLT-JAVA header, and place the Skins label beside its icon.
+          import xml.etree.ElementTree as ET
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          ET.register_namespace("app", "http://schemas.android.com/apk/res-auto")
+          ANDROID = "{http://schemas.android.com/apk/res/android}"
+          APP = "{http://schemas.android.com/apk/res-auto}"
+          for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launcher.xml"):
+              layout_file = res_root / layout_name
+              tree = ET.parse(layout_file)
+              screen = tree.getroot()
+              parents = {child: parent for parent in screen.iter() for child in list(parent)}
+              hero = screen.find(".//*[@"+ANDROID+"id='@+id/plt_hero']")
+              if hero is not None:
+                  parent = parents.get(hero)
+                  if parent is not None:
+                      parent.remove(hero)
+              grid = screen.find(".//*[@"+ANDROID+"id='@+id/plt_menu_rows']")
+              if grid is None:
+                  raise SystemExit("Missing shortcut grid during final spacing pass: " + layout_name)
+              grid.set(APP + "layout_constraintTop_toBottomOf", "@id/plt_header")
+              grid.set(ANDROID + "paddingTop", "4dp")
+              skin = screen.find(".//*[@"+ANDROID+"id='@+id/skin_library_button']")
+              if skin is None:
+                  raise SystemExit("Missing Skins shortcut during final layout pass: " + layout_name)
+              skin.attrib.pop(ANDROID + "drawableTop", None)
+              skin.set(ANDROID + "drawableStart", "@drawable/plt_skin_icon")
+              skin.set(ANDROID + "drawablePadding", "10dp")
+              skin.set(ANDROID + "gravity", "center_vertical")
+              skin.set(ANDROID + "textAlignment", "viewStart")
+              skin.set(ANDROID + "layout_width", "wrap_content")
+              skin.set(ANDROID + "layout_height", "56dp")
+              skin.set(ANDROID + "paddingStart", "12dp")
+              skin.set(ANDROID + "paddingEnd", "12dp")
+              skin.set(ANDROID + "text", "Skins")
+              skin.set(ANDROID + "textAllCaps", "false")
+              control_row = screen.find(".//*[@"+ANDROID+"id='@+id/plt_control_editors_row']")
+              if control_row is not None:
+                  control_row.set(ANDROID + "layout_marginTop", "8dp")
+              tree.write(layout_file, encoding="utf-8", xml_declaration=True)
           PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
