@@ -2902,25 +2902,25 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           root = Path("runtime-source/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch")
           surface_file = root / "MinecraftGLSurface.java"
           surface = surface_file.read_text()
-          pattern = r"(    private void updateGrabState\\(boolean isGrabbing\\) \\{[\\s\\S]*?mLastGrabState = isGrabbing;[\\s\\S]*?\\n    \\})"
-          match = re.search(pattern, surface)
-          if not match:
+          start = surface.find("    private void updateGrabState(boolean isGrabbing) {")
+          if start < 0:
               raise SystemExit("Could not locate MinecraftGLSurface.updateGrabState")
-          body = match.group(1)
+          end = surface.find("\n    }", start)
+          if end < 0:
+              raise SystemExit("Could not locate end of updateGrabState")
+          body = surface[start:end]
           if "setControlVisible(true)" not in body:
-              body = body[:-6] + """
-                  // Re-apply the in-game control visibility after SDL changes grab state.
-                  // ControlLayout filters each button using its displayInGame property.
+              addition = """
+                  // Refresh the overlay after SDL changes grab state so in-game
+                  // joystick/buttons are visible as soon as the game is ready.
                   if (getParent() instanceof ControlLayout) {
                       ((ControlLayout) getParent()).setControlVisible(true);
-                  }
-              }"""
-              surface = surface[:match.start(1)] + body + surface[match.end(1):]
+                  }"""
+              surface = surface[:end] + addition + surface[end:]
           surface_file.write_text(surface)
           PY
       - name: Set up JDK 8 and 21
