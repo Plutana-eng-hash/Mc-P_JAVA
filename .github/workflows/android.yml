@@ -2897,6 +2897,55 @@ jobs:
                   control_row.set(ANDROID + "layout_marginTop", "8dp")
               tree.write(layout_file, encoding="utf-8", xml_declaration=True)
           PY
+      - name: Keep touch controls visible when Minecraft grabs the screen
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("runtime-source/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch")
+          layout_file = root / "customcontrols/ControlLayout.java"
+          layout = layout_file.read_text()
+          anchor = """\tpublic void setControlVisible(boolean isVisible) {
+"""
+          if anchor not in layout:
+              raise SystemExit("Could not locate ControlLayout.setControlVisible")
+          method = """\t// Re-evaluate menu/game visibility whenever Minecraft grabs or releases input.
+          // The same visibility preference is preserved; only the displayInGame/displayInMenu
+          // filter is recalculated for the new game state.
+          public void onGameGrabStateChanged() {
+              if (!mModifiable) setControlVisible(mControlVisible);
+          }
+
+          """
+          if "onGameGrabStateChanged()" not in layout:
+              layout = layout.replace(anchor, method + anchor, 1)
+          layout_file.write_text(layout)
+
+          surface_file = root / "MinecraftGLSurface.java"
+          surface = surface_file.read_text()
+          old = """        if (mLastGrabState != isGrabbing || mCurrentTouchProcessor != desiredProcessor) {
+                      mCurrentTouchProcessor.cancelPendingActions();
+                      mCurrentTouchProcessor = desiredProcessor;
+                      mLastGrabState = isGrabbing;
+                  }"""
+          new = """        if (mLastGrabState != isGrabbing || mCurrentTouchProcessor != desiredProcessor) {
+                      mCurrentTouchProcessor.cancelPendingActions();
+                      mCurrentTouchProcessor = desiredProcessor;
+                      mLastGrabState = isGrabbing;
+                  }
+                  // The overlay is a sibling/parent-managed view and must be refreshed
+                  // after Minecraft takes focus; otherwise controls remain in menu mode
+                  // and disappear as soon as the game starts.
+                  if (getParent() instanceof ControlLayout) {
+                      ((ControlLayout) getParent()).onGameGrabStateChanged();
+                  }"""
+          if "onGameGrabStateChanged();" not in surface:
+              if old not in surface:
+                  raise SystemExit("Could not locate MinecraftGLSurface.updateGrabState body")
+              surface = surface.replace(old, new, 1)
+          surface_file.write_text(surface)
+          PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
         with:
