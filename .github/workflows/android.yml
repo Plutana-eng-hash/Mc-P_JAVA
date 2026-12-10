@@ -150,16 +150,14 @@ jobs:
           # profile launches waiting forever. Report the failure through the normal
           # callback so the UI can recover and show the real cause.
           downloader = downloader_file.read_text()
-          old_validation_error = """                    } catch (Exception e) {
-                        String tryagain = !isOnline ? "Please ensure you have an internet connection" : "Please try again on your Microsoft Account";
-                        Tools.showErrorRemote(versionMessage + " is not currently installed. "+ tryagain, e);
-                    }"""
-          new_validation_error = """                    } catch (Exception e) {
-                        listener.onDownloadFailed(e);
-                    }"""
-          if downloader.count(old_validation_error) != 1:
+          downloader, validation_error_count = re.subn(
+              r'(?s)(catch \\(Exception e\\) \\{\\s*)Tools\\.showErrorRemote\\([^;]+;\\s*(\\})',
+              r'\\1listener.onDownloadFailed(e);\\n\\2',
+              downloader,
+              count=1
+          )
+          if validation_error_count != 1:
               raise SystemExit("Could not locate the swallowed Minecraft download validation error")
-          downloader = downloader.replace(old_validation_error, new_validation_error, 1)
           downloader_file.write_text(downloader)
 
           # Mod-loader installers download public loader metadata and files; they do
