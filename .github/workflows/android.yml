@@ -2923,6 +2923,72 @@ jobs:
               surface = surface[:end] + addition + surface[end:]
           surface_file.write_text(surface)
           PY
+      - name: Repair hotbar arrow input and in-game visibility
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("runtime-source/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/customcontrols/mouse")
+          path = root / "HotbarView.java"
+          source = path.read_text()
+
+          # Keep the hotbar overlay visible when SDL grabs input for a world,
+          # and redraw immediately after the transition.
+          old_listener = """        public void onGrabState(boolean isGrabbing) {
+                      mLastIndex = -1;
+                      mDropGesture.cancel();
+                  }"""
+          new_listener = """        public void onGrabState(boolean isGrabbing) {
+                      mLastIndex = -1;
+                      mDropGesture.cancel();
+                      post(() -> {
+                          if (isGrabbing) {
+                              setVisibility(View.VISIBLE);
+                              setAlpha(1.0f);
+                              bringToFront();
+                              invalidate();
+                          }
+                      });
+                  }"""
+          if old_listener in source:
+              source = source.replace(old_listener, new_listener, 1)
+          elif "bringToFront();\n                              invalidate();" not in source:
+              raise SystemExit("Could not locate HotbarView grab-state listener")
+
+          # The arrows must change the game's selected slot, not calculate from
+          # a stale local slot index. GLFW scroll is Minecraft's native hotbar
+          # selection input and stays synchronized with wheel/controller input.
+          old_arrow = """                          int current = mLastIndex < 0 ? 0 : mLastIndex;
+                                      int next = downX < mArrowWidth
+                                          ? (current + HOTBAR_KEYS.length - 1) % HOTBAR_KEYS.length
+                                          : (current + 1) % HOTBAR_KEYS.length;
+                                      mLastIndex = next;
+                                      CallbackBridge.sendKeyPress(HOTBAR_KEYS[next]);"""
+          new_arrow = """                          // Left arrow = previous slot; right arrow = next slot.
+                                      // Use the game's native scroll input so arrows,
+                                      // wheel and controller selection never desynchronize.
+                                      CallbackBridge.sendScroll(0, downX < mArrowWidth ? 1f : -1f);"""
+          if old_arrow not in source:
+              if "CallbackBridge.sendScroll(0, downX < mArrowWidth ? 1f : -1f);" not in source:
+                  raise SystemExit("Could not locate hotbar arrow key-selection handler")
+          else:
+              source = source.replace(old_arrow, new_arrow, 1)
+
+          # Ensure the overlay is drawn and receives taps after it is attached.
+          old_attach = """        repositionView();
+                  CallbackBridge.addGrabListener(mGrabListener);"""
+          new_attach = """        repositionView();
+                  setVisibility(View.VISIBLE);
+                  setClickable(true);
+                  CallbackBridge.addGrabListener(mGrabListener);"""
+          if old_attach in source:
+              source = source.replace(old_attach, new_attach, 1)
+          elif "setClickable(true);" not in source:
+              raise SystemExit("Could not locate HotbarView attach lifecycle")
+
+          path.write_text(source)
+          PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
         with:
