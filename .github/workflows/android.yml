@@ -228,6 +228,91 @@ jobs:
           )
           if pick_count != 1:
               raise SystemExit("Could not locate runtime selection in Tools.launchMinecraft")
+          # Built-in local skin support: expose the selected PNG over loopback and
+          # pass a normal Minecraft textures profile property to Vanilla/offline clients.
+          skin_helper = r"""
+          private static java.net.ServerSocket pltSkinServer;
+          private static int pltSkinServerPort = -1;
+          private static synchronized String pltSkinProperties(String username, String profileId) {
+              try {
+                  File skin = new File(DIR_DATA, "files/skins/selected-skin.png");
+                  if (!skin.isFile() || skin.length() == 0) return "{}";
+                  if (pltSkinServer == null || pltSkinServer.isClosed()) {
+                      pltSkinServer = new java.net.ServerSocket(0, 8, java.net.InetAddress.getByName("127.0.0.1"));
+                      pltSkinServerPort = pltSkinServer.getLocalPort();
+                      Thread serverThread = new Thread(() -> {
+                          while (pltSkinServer != null && !pltSkinServer.isClosed()) {
+                              try {
+                                  final java.net.Socket client = pltSkinServer.accept();
+                                  Thread requestThread = new Thread(() -> {
+                                      try (java.net.Socket socket = client) {
+                                          socket.setSoTimeout(5000);
+                                          java.io.BufferedReader reader = new java.io.BufferedReader(
+                                              new java.io.InputStreamReader(socket.getInputStream(), java.nio.charset.StandardCharsets.UTF_8));
+                                          String line;
+                                          while ((line = reader.readLine()) != null && !line.isEmpty()) {}
+                                          File currentSkin = new File(DIR_DATA, "files/skins/selected-skin.png");
+                                          if (!currentSkin.isFile()) {
+                                              socket.getOutputStream().write("HTTP/1.1 404 Not Found\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                                              return;
+                                          }
+                                          byte[] imageBytes;
+                                          try (java.io.FileInputStream input = new java.io.FileInputStream(currentSkin);
+                                               java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream()) {
+                                              byte[] buffer = new byte[8192]; int count;
+                                              while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                                              imageBytes = output.toByteArray();
+                                          }
+                                          java.io.OutputStream output = socket.getOutputStream();
+                                          String headers = "HTTP/1.1 200 OK\\r\\nContent-Type: image/png\\r\\nCache-Control: no-store\\r\\nContent-Length: "
+                                              + imageBytes.length + "\\r\\nConnection: close\\r\\n\\r\\n";
+                                          output.write(headers.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                                          output.write(imageBytes); output.flush();
+                                      } catch (Exception ignored) {}
+                                  }, "PltSkinHttpRequest");
+                                  requestThread.setDaemon(true); requestThread.start();
+                              } catch (Exception error) {
+                                  android.util.Log.w("PltSkin", "Local skin texture server stopped", error);
+                                  break;
+                              }
+                          }
+                      }, "PltSkinHttpServer");
+                      serverThread.setDaemon(true); serverThread.start();
+                  }
+                  String model = "classic";
+                  File variantFile = new File(DIR_DATA, "files/skins/selected-variant.txt");
+                  if (variantFile.isFile()) {
+                      try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.FileReader(variantFile))) {
+                          if ("slim".equalsIgnoreCase(reader.readLine())) model = "slim";
+                      } catch (Exception ignored) {}
+                  }
+                  String uuid = profileId == null ? "00000000000000000000000000000000" : profileId.replace("-", "");
+                  String payload = "{\\"timestamp\\":" + System.currentTimeMillis()
+                      + ",\\"profileId\\":\\"" + uuid + "\\",\\"profileName\\":" + new com.google.gson.Gson().toJson(username)
+                      + ",\\"textures\\":{\\"SKIN\\":{\\"url\\":\\"http://127.0.0.1:" + pltSkinServerPort
+                      + "/skin.png\\",\\"metadata\\":{\\"model\\":\\"" + model + "\\"}}}}";
+                  String encoded = android.util.Base64.encodeToString(payload.getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.NO_WRAP);
+                  return "{\\"textures\\":[{\\"name\\":\\"textures\\",\\"value\\":\\"" + encoded + "\\"}]}";
+              } catch (Exception error) {
+                  android.util.Log.w("PltSkin", "Could not prepare local skin properties", error);
+                  return "{}";
+              }
+          }
+          """
+          tools, skin_args_count = re.subn(
+              r'varArgMap\\.put\\("user_properties", "\\{\\}"\\);',
+              'varArgMap.put("user_properties", pltSkinProperties(username, profile.profileId));',
+              tools, count=1
+          )
+          if skin_args_count != 1:
+              raise SystemExit("Could not locate Minecraft user_properties argument for local skin injection")
+          tools, skin_helper_count = re.subn(
+              r'(?m)^\\s*public static String\\[\\] getMinecraftClientArgs\\(',
+              skin_helper + '          public static String[] getMinecraftClientArgs(',
+              tools, count=1
+          )
+          if skin_helper_count != 1:
+              raise SystemExit("Could not insert the built-in local skin texture provider")
           tools_file.write_text(tools)
 
           # Plt-JAVA monochrome launcher layout and direct controller access.
@@ -2456,7 +2541,10 @@ jobs:
                           main.post(() -> {
                               if (!isAdded()) return;
                               selectedFile = file;
-                              status.setText("Preview ready · " + selectedVariant.toUpperCase() + " arms · by " + selectedAuthor);
+                              boolean savedAsDefault = persistSelectedSkin();
+                              status.setText(savedAsDefault
+                                  ? "Selected skin saved as your automatic Vanilla/offline skin · " + selectedVariant.toUpperCase() + " arms."
+                                  : "Preview ready · " + selectedVariant.toUpperCase() + " arms · by " + selectedAuthor);
                           });
                       } catch (Exception e) { main.post(() -> { if (isAdded()) status.setText("Could not load this skin file. Try another one."); }); }
                   });
@@ -2514,26 +2602,45 @@ jobs:
                               if (!isAdded()) return;
                               selectedFile = file; selectedUrl = null; selectedName = "Imported skin";
                               selectedVariant = "classic"; selectedTitle.setText(selectedName);
-                              preview.setImageBitmap(b); status.setText("Imported and validated · " + b.getWidth() + "×" + b.getHeight());
+                              preview.setImageBitmap(b);
+                              boolean savedAsDefault = persistSelectedSkin();
+                              status.setText(savedAsDefault
+                                  ? "Imported and saved as your automatic Minecraft skin · " + b.getWidth() + "×" + b.getHeight()
+                                  : "Imported and validated · " + b.getWidth() + "×" + b.getHeight());
                           });
                       } catch (Exception e) { main.post(() -> { if (isAdded()) Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_LONG).show(); }); }
                   });
               }
           
+              private boolean persistSelectedSkin() {
+                  if (selectedFile == null || !selectedFile.isFile()) return false;
+                  try {
+                      File dir = new File(requireContext().getFilesDir(), "skins");
+                      if (!dir.exists() && !dir.mkdirs()) return false;
+                      File active = new File(dir, "selected-skin.png");
+                      try (InputStream in = new java.io.FileInputStream(selectedFile); FileOutputStream out = new FileOutputStream(active)) {
+                          byte[] b = new byte[8192]; int n; while ((n=in.read(b))!=-1) out.write(b,0,n);
+                      }
+                      try (FileOutputStream out = new FileOutputStream(new File(dir, "selected-variant.txt"))) {
+                          out.write(selectedVariant.getBytes("UTF-8"));
+                      }
+                      selectedFile = active;
+                      requireContext().getSharedPreferences("plt_skins", 0).edit()
+                              .putString("selected_name", selectedName).putString("selected_file", active.getAbsolutePath())
+                              .putString("selected_variant", selectedVariant).apply();
+                      return true;
+                  } catch (Exception e) {
+                      android.util.Log.e("PltSkin", "Could not save selected skin as launcher default", e);
+                      return false;
+                  }
+              }
+
               private void saveSelected() {
                   if (selectedFile == null || !selectedFile.exists()) {
                       Toast.makeText(requireContext(), "Select or import a skin first.", Toast.LENGTH_SHORT).show(); return;
                   }
-                  try {
-                      File active = new File(new File(requireContext().getFilesDir(), "skins"), "selected-skin.png");
-                      try (InputStream in = new java.io.FileInputStream(selectedFile); FileOutputStream out = new FileOutputStream(active)) {
-                          byte[] b = new byte[8192]; int n; while ((n=in.read(b))!=-1) out.write(b,0,n);
-                      }
-                      requireContext().getSharedPreferences("plt_skins", 0).edit()
-                              .putString("selected_name", selectedName).putString("selected_file", active.getAbsolutePath())
-                              .putString("selected_variant", selectedVariant).apply();
-                      Toast.makeText(requireContext(), "Skin saved to your Plt-JAVA library.", Toast.LENGTH_LONG).show();
-                  } catch (Exception e) { Toast.makeText(requireContext(), "Could not save skin.", Toast.LENGTH_SHORT).show(); }
+                  if (persistSelectedSkin()) Toast.makeText(requireContext(), "Skin saved as your automatic Minecraft skin.", Toast.LENGTH_LONG).show();
+                  else Toast.makeText(requireContext(), "Could not save skin.", Toast.LENGTH_SHORT).show();
               }
           
               private void applySelectedToLocalPlayer() {
@@ -2922,52 +3029,6 @@ jobs:
                   }"""
               surface = surface[:end] + addition + surface[end:]
           surface_file.write_text(surface)
-
-          # Keep the inventory arrows in sync with the same visibility toggle
-          # used by the on-screen touch controls / controller button.
-          controls_file = root / "customcontrols/ControlLayout.java"
-          controls = controls_file.read_text()
-          hotbar_import = "import net.kdt.pojavlaunch.customcontrols.mouse.HotbarView;"
-          if hotbar_import not in controls:
-              controls = controls.replace(
-                  "import net.kdt.pojavlaunch.customcontrols.buttons.ControlInterface;",
-                  "import net.kdt.pojavlaunch.customcontrols.buttons.ControlInterface;\n" + hotbar_import,
-                  1
-              )
-          method_anchor = "    public void setControlVisible(boolean isVisible) {"
-          helper = """    private void updateHotbarArrowVisibility(View view, boolean visible) {
-              if (view instanceof HotbarView) {
-                  view.setVisibility(visible && isGrabbing() ? View.VISIBLE : View.GONE);
-                  return;
-              }
-              if (view instanceof android.view.ViewGroup) {
-                  android.view.ViewGroup group = (android.view.ViewGroup) view;
-                  for (int i = 0; i < group.getChildCount(); i++) {
-                      updateHotbarArrowVisibility(group.getChildAt(i), visible);
-                  }
-              }
-          }
-
-"""
-          if "private void updateHotbarArrowVisibility(" not in controls:
-              if method_anchor not in controls:
-                  raise SystemExit("Could not locate ControlLayout.setControlVisible")
-              controls = controls.replace(method_anchor, helper + method_anchor, 1)
-          visibility_anchor = """		for(ControlInterface button : getButtonChildren()){
-			button.setVisible(((button.getProperties().displayInGame && isGrabbing()) || (button.getProperties().displayInMenu && !isGrabbing())) && isVisible);
-		}
-	}"""
-          visibility_replacement = """		for(ControlInterface button : getButtonChildren()){
-			button.setVisible(((button.getProperties().displayInGame && isGrabbing()) || (button.getProperties().displayInMenu && !isGrabbing())) && isVisible);
-		}
-            // The hotbar arrows follow the same controller/touch-UI visibility switch.
-            updateHotbarArrowVisibility(getRootView(), isVisible);
-	}"""
-          if visibility_anchor in controls:
-              controls = controls.replace(visibility_anchor, visibility_replacement, 1)
-          elif "updateHotbarArrowVisibility(getRootView(), isVisible);" not in controls:
-              raise SystemExit("Could not locate ControlLayout visibility loop")
-          controls_file.write_text(controls)
           PY
       - name: Repair hotbar arrow input and in-game visibility
         shell: bash
