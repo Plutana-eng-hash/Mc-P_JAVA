@@ -33,6 +33,13 @@ input[type=range]{accent-color:#fff}
 #dialog h2,#dialog p{color:#fff}
 @media(max-width:430px){main{padding:18px 12px 30px}.section{padding:13px}}
 
+
+/* Keep high-contrast monochrome action buttons readable after global text rules. */
+button.primary{background:#fff!important;color:#000!important;border:1px solid #fff!important}
+button.primary:hover{background:#ddd!important;color:#000!important}
+button:not(.primary){background:#171717!important;color:#fff!important;border:1px solid #555!important}
+.filters button:focus,.filters button:active{background:#fff!important;color:#000!important}
+
 </style></head><body><main>
 <header><div class="brand">Plt-JAVA</div><div class="sub">MINECRAFT JAVA • ANDROID LAUNCHER</div></header>
 <section class="section"><div class="heading">PLAYER PROFILE</div><input id="username" type="text" maxlength="16" placeholder="Username (offline display profile)" autocomplete="off"></section>
