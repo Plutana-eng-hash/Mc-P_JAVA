@@ -19,7 +19,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: minecraft-web-build-publish
+  group: ${{ github.event_name == 'push' && 'minecraft-web-build-publish' || format('minecraft-web-build-check-{0}', github.event_name) }}
   cancel-in-progress: true
 
 jobs:
@@ -150,7 +150,7 @@ jobs:
           # are committed to this repository.
 
       - name: Publish browser runtime to web-build branch
-        if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'web-1.16.5-browser-build')
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
