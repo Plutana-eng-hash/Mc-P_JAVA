@@ -58,5 +58,17 @@ source = source.replace('font-size: clamp(1.25rem, 3vw, 2rem);', 'font-size: cla
 source = source.replace('font-size: 4rem;', 'font-size: 1rem;')
 if 'version="1.16.5"' not in source or 'userType: "legacy"' not in source:
     raise SystemExit("Offline launch patch verification failed.")
+# IKVM's Java security provider in this WASM build does not expose MD5.
+# Generate the standard offline UUID with .NET's managed MD5 implementation instead.
+launcher = Path("runtime/loader/MinecraftLauncher.cs")
+launcher_source = launcher.read_text()
+old_md5 = """\t\tvar digest = java.security.MessageDigest.getInstance("MD5"); // mono-wasm doesn't have md5 but ikvm does lol
+\t\tvar hash = digest.digest(Encoding.UTF8.GetBytes($"OfflinePlayer:{playerName}"));"""
+new_md5 = """\t\tvar hash = System.Security.Cryptography.MD5.HashData(Encoding.UTF8.GetBytes($"OfflinePlayer:{playerName}"));"""
+if old_md5 not in launcher_source:
+    raise SystemExit("Could not locate the upstream offline UUID MD5 call; refusing to patch.")
+launcher_source = launcher_source.replace(old_md5, new_md5, 1)
+launcher.write_text(launcher_source)
+
 path.write_text(source)
 print("Patched IKVMcraft to mount its download-aware Minecraft 1.16.5 Runner with an offline legacy profile.")
