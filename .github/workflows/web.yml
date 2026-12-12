@@ -8,7 +8,7 @@ on:
       - ".github/workflows/web.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-web:
@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Validate standalone HTML
         run: |
@@ -32,10 +34,21 @@ jobs:
           cp web/README.md dist/README.txt
           test -s dist/index.html
 
-      - name: Upload standalone HTML artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: mc-p-java-web
-          path: dist/
-          if-no-files-found: error
-          retention-days: 30
+      # Publish to a dedicated branch instead of Actions artifacts. This also
+      # works when the repository has exhausted its GitHub Actions artifact quota.
+      - name: Publish standalone HTML to web-build branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan web-build
+          git rm -rf . >/dev/null 2>&1 || true
+          cp -R dist/. .
+          git add index.html README.txt
+          git commit -m "Publish standalone Minecraft web workspace"
+          git push --force origin HEAD:web-build
+
+      - name: Show published file
+        run: |
+          echo "Standalone HTML: https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/web-build/index.html"
