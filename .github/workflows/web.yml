@@ -82,6 +82,8 @@ jobs:
           assert 'this.fabric = "0.19.5";' in s, "Upstream Fabric default changed; review before patching"
           s = s.replace('this.version = "26.2";', 'this.version = "1.16.5";', 1)
           p.write_text(s)
+          assert 'this.version = "1.16.5";' in s
+          assert 'this.fabric = "0.19.5";' in s
           PY
 
       - name: Install browser frontend dependencies
@@ -124,6 +126,7 @@ jobs:
           cp -R runtime/frontend/dist/. "$RUNNER_TEMP/site/"
           git switch --orphan web-build
           git rm -rf . >/dev/null 2>&1 || true
+          git clean -fdx
           cp -R "$RUNNER_TEMP/site/." .
           git add .
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish Minecraft 1.16.5 browser runtime"
