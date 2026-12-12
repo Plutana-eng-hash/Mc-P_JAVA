@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 path = Path("runtime/frontend/src/main.tsx")
 source = path.read_text()
@@ -37,7 +38,7 @@ if header_start < 0 or canvas_start < 0:
 source = source[:header_start] + source[canvas_start:]
 source = source.replace('\n\t\t\t<LogView scrolling={true} />', '')
 source = source.replace('\n\t\t\t<OpfsExplorer open={use(this.fsOpen)} />', '')
-source = source.replace('class:inactive={use(this.downloadProgress).map(\\n\\t\\t\\t\\t\\t\\t\\t(progress) => progress === null\\n\\t\\t\\t\\t\\t\\t)}', '')
+source = re.sub(r'\\s+class:inactive=\\{use\\(this\\.downloadProgress\\)\\.map\\(\\s*\\(progress\\) => progress === null\\s*\\)\\}', '', source)
 source = source.replace('width: min(100%, calc(60dvh * 854 / 480));', 'width: 100%;')
 source = source.replace('height: auto;\\n\\t\\taspect-ratio: 854 / 480;\\n\\t\\tflex: none;', 'height: 100%;\\n\\t\\taspect-ratio: auto;\\n\\t\\tflex: 1;')
 source = source.replace('align-self: center;', 'align-self: stretch;')
