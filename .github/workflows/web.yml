@@ -156,7 +156,10 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/site"
           cp -R runtime/frontend/dist/. "$RUNNER_TEMP/site/"
-          # Preserve upstream browser runtime separately; root page is the matching Plt-JAVA launcher UI.\n          mv "$RUNNER_TEMP/site/index.html" "$RUNNER_TEMP/site/runtime.html"\n          cp web/index.html "$RUNNER_TEMP/site/index.html"\n          git switch --orphan web-build
+          # Preserve upstream browser runtime separately; root page is the matching Plt-JAVA launcher UI.
+          mv "$RUNNER_TEMP/site/index.html" "$RUNNER_TEMP/site/runtime.html"
+          cp web/index.html "$RUNNER_TEMP/site/index.html"
+          git switch --orphan web-build
           git rm -rf . >/dev/null 2>&1 || true
           git clean -fdx
           rm -rf runtime
