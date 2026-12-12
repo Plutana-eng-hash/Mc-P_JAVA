@@ -143,6 +143,14 @@ jobs:
           License: GNU AGPL v3. The upstream license is included as IKVMCRAFT-LICENSE.txt.
           EOF
 
+      - name: Package browser build as a downloadable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: minecraft-1.16.5-browser-build
+          path: runtime/frontend/dist/
+          if-no-files-found: error
+          retention-days: 14
+
       # Publish the complete static web app. The game itself is downloaded by
       # the player after Microsoft authentication; no Mojang game JARs/assets
       # are committed to this repository.
