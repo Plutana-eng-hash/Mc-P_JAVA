@@ -157,6 +157,7 @@ License: GNU AGPL v3. The upstream license is included as IKVMCRAFT-LICENSE.txt.
           git switch --orphan web-build
           git rm -rf . >/dev/null 2>&1 || true
           git clean -fdx
+          rm -rf runtime
           cp -R "$RUNNER_TEMP/site/." .
           git add .
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish Minecraft 1.16.5 browser runtime"
@@ -165,4 +166,4 @@ License: GNU AGPL v3. The upstream license is included as IKVMCRAFT-LICENSE.txt.
       - name: Report published build
         run: |
           echo "Static site files are on branch web-build."
-          echo "Entry page: https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/web-build/index.html"
+          echo "Entry page: https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/web-build/index.html"  
