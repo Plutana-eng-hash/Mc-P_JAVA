@@ -75,42 +75,7 @@ jobs:
         run: dotnet workload restore IkvmWasm.csproj
 
       - name: Configure Minecraft 1.16.5 offline launch
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("runtime/frontend/src/main.tsx")
-          s = p.read_text()
-          assert 'this.version = "26.2";' in s, "Upstream version default changed; review before patching"
-          assert 'this.fabric = "0.19.5";' in s, "Upstream Fabric default changed; review before patching"
-          s = s.replace('this.version = "26.2";', 'this.version = "1.16.5";', 1)
-          old = '''\treturn (
-\t\t<div>
-\t\t\t<div class="launcher" class:hidden={use(this.runner).map((x) => !!x)}>
-\t\t\t\t<Launcher
-\t\t\t\t\tversion={use(this.version)}
-\t\t\t\t\tfabric={use(this.fabric)}
-\t\t\t\t\tplay={play}
-\t\t\t\t/>
-\t\t\t</div>
-\t\t\t<div>{use(this.runner)}</div>
-\t\t</div>
-\t);'''
-          new = '''\tthis.cx.mount = () => {
-\t\tconst params = new URLSearchParams(location.search);
-\t\tconst rawName = params.get("username") || "Player";
-\t\tconst playerName = rawName.replace(/[^A-Za-z0-9_]/g, "").slice(0, 16) || "Player";
-\t\t// Legacy/offline profile: no Microsoft account or token is requested.
-\t\t// The native launcher generates the standard offline UUID when uuid is empty.
-\t\tplay({ playerName, uuid: "", accessToken: "0", userType: "legacy" });
-\t};
-\n\treturn <div><div>{use(this.runner)}</div></div>;'''
-          assert old in s, "Upstream App layout changed; refusing unsafe patch"
-          s = s.replace(old, new, 1)
-          p.write_text(s)
-          assert 'this.version = "1.16.5";' in s
-          assert 'userType: "legacy"' in s
-          assert 'this.cx.mount = () =>' in s
-          PY
+        run: python3 scripts/patch-browser-runtime.py
 
       - name: Pin Dreamland to the exact upstream lockfile revision
         run: |
