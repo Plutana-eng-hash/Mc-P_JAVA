@@ -28,7 +28,7 @@ replacement = """
 		/>
 	);
 """
-source = source[:return_start] + replacement + source[return_end:]
+source = source[:return_start] + replacement + source[return_end:]\n\n# Keep the upstream launcher declarations type-checked but never mounted.\nsource = source.replace('let threadDump = () => {', 'void toFixed;\\n\\tvoid threadDump;\\n\\tlet threadDump = () => {')\nsource = source.replace('let play = async (info: MinecraftAuthInfo) => {', 'let play = async (info: MinecraftAuthInfo) => {')\nsource = source.replace('\\n\\treturn (\\n\\t\\t<Runner', '\\n\\tvoid play;\\n\\tvoid Launcher;\\n\\treturn (\\n\\t\\t<Runner')
 
 # Keep the runtime focused on the game: remove upstream diagnostics and file-browser chrome.
 header_start = source.find('\n\t\t\t<div class="header">')
