@@ -63,10 +63,12 @@ jobs:
           cache: pnpm
           cache-dependency-path: runtime/frontend/pnpm-lock.yaml
 
-      - name: Install native build tools
+      - name: Verify native build tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential make python3 unzip wget
+          command -v make
+          command -v python3
+          command -v unzip
+          command -v wget
 
       - name: Configure .NET WebAssembly workload
         working-directory: runtime/loader
