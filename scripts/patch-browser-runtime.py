@@ -38,9 +38,9 @@ if header_start < 0 or canvas_start < 0:
 source = source[:header_start] + source[canvas_start:]
 source = source.replace('\n\t\t\t<LogView scrolling={true} />', '')
 source = source.replace('\n\t\t\t<OpfsExplorer open={use(this.fsOpen)} />', '')
-source = re.sub(r'\\s+class:inactive=\\{use\\(this\\.downloadProgress\\)\\.map\\(\\s*\\(progress\\) => progress === null\\s*\\)\\}', '', source)
+source = re.sub(r'\s+class:inactive=\{use\(this\.downloadProgress\)\.map\(\s*\(progress\) => progress === null\s*\)\}', '', source)
 source = source.replace('width: min(100%, calc(60dvh * 854 / 480));', 'width: 100%;')
-source = source.replace('height: auto;\\n\\t\\taspect-ratio: 854 / 480;\\n\\t\\tflex: none;', 'height: 100%;\\n\\t\\taspect-ratio: auto;\\n\\t\\tflex: 1;')
+source = source.replace('height: auto;\n\t\taspect-ratio: 854 / 480;\n\t\tflex: none;', 'height: 100%;\n\t\taspect-ratio: auto;\n\t\tflex: 1;')
 source = source.replace('align-self: center;', 'align-self: stretch;')
 source = source.replace('font-size: clamp(1.25rem, 3vw, 2rem);', 'font-size: clamp(1rem, 2.5vw, 1.4rem);')
 source = source.replace('font-size: 4rem;', 'font-size: 1rem;')
