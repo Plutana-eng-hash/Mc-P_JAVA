@@ -19,7 +19,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: minecraft-web-build
+  group: minecraft-web-build-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -119,6 +119,7 @@ jobs:
       # the player after Microsoft authentication; no Mojang game JARs/assets
       # are committed to this repository.
       - name: Publish browser runtime to web-build branch
+        if: github.event_name == 'push'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
