@@ -100,10 +100,15 @@ jobs:
           p.write_text(s.replace(old, new, 1))
           PY
 
+      - name: Install TypeScript config loader
+        run: |
+          npm install --global tsx
+          echo "TSX_LOADER=$(npm root --global)/tsx/dist/loader.mjs" >> "$GITHUB_ENV"
+
       - name: Install browser frontend dependencies
         working-directory: runtime/frontend
         env:
-          NODE_OPTIONS: --experimental-strip-types
+          NODE_OPTIONS: --import=${{ env.TSX_LOADER }}
         run: pnpm install --no-frozen-lockfile
 
       - name: Compile the browser JVM and Minecraft runtime
