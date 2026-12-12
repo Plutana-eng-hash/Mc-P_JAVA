@@ -76,29 +76,29 @@ jobs:
 
       - name: Pin the launcher to Minecraft 1.16.5
         run: |
-          python3 - <<'PY'
+          python3 - -c '
           from pathlib import Path
           p = Path("runtime/frontend/src/main.tsx")
           s = p.read_text()
-          assert 'this.version = "26.2";' in s, "Upstream version default changed; review before patching"
-          assert 'this.fabric = "0.19.5";' in s, "Upstream Fabric default changed; review before patching"
-          s = s.replace('this.version = "26.2";', 'this.version = "1.16.5";', 1)
+          assert "this.version = \"26.2\";" in s, "Upstream version default changed; review before patching"
+          assert "this.fabric = \"0.19.5\";" in s, "Upstream Fabric default changed; review before patching"
+          s = s.replace("this.version = \"26.2\";", "this.version = \"1.16.5\";", 1)
           p.write_text(s)
-          assert 'this.version = "1.16.5";' in s
-          assert 'this.fabric = "0.19.5";' in s
-          PY
+          assert "this.version = \"1.16.5\";" in s
+          assert "this.fabric = \"0.19.5\";" in s
+          '
 
       - name: Pin Dreamland to the exact upstream lockfile revision
         run: |
-          python3 - <<'PY'
+          python3 - -c '
           from pathlib import Path
           p = Path("runtime/frontend/package.json")
           s = p.read_text()
-          old = '"dreamland": "github:mercuryworkshop/dreamlandjs"'
-          new = '"dreamland": "https://codeload.github.com/mercuryworkshop/dreamlandjs/tar.gz/7b0b82997a25c9432695f3e0e28d7fbbbe3bed4a"'
+          old = "\"dreamland\": \"github:mercuryworkshop/dreamlandjs\""
+          new = "\"dreamland\": \"https://codeload.github.com/mercuryworkshop/dreamlandjs/tar.gz/7b0b82997a25c9432695f3e0e28d7fbbbe3bed4a\""
           assert old in s, "Upstream Dreamland dependency changed; review before patching"
           p.write_text(s.replace(old, new, 1))
-          PY
+          '
 
       - name: Install TypeScript config loader
         run: |
@@ -132,23 +132,21 @@ jobs:
           # Cloudflare Pages Direct Upload rejects .ts files, so exclude this unused source.
           rm -f runtime/frontend/dist/assets/index-*.ts
           cp runtime/LICENSE runtime/frontend/dist/IKVMCRAFT-LICENSE.txt
-          cat > runtime/frontend/dist/BUILD-INFO.txt <<'EOF'
-          Plt-JAVA browser runtime
-          Minecraft version default: 1.16.5
-          Fabric Loader default: 0.19.5
-          Runtime: r58Playz/ikvmcraft
-          Upstream revision: 62b4a29c483a2a4e80d85e689edf868958e5625c
-          This is a browser build of the upstream runtime. Sign in with a legitimate Minecraft Java account.
-          EOF
-          cat > runtime/frontend/dist/UPSTREAM-SOURCE.txt <<'EOF'
-          Source: https://github.com/r58Playz/ikvmcraft
-          Revision: 62b4a29c483a2a4e80d85e689edf868958e5625c
-          License: GNU AGPL v3. The upstream license is included as IKVMCRAFT-LICENSE.txt.
-          EOF
+          cat > runtime/frontend/dist/BUILD-INFO.txt -c 'print("""Plt-JAVA browser runtime
+Minecraft version default: 1.16.5
+Fabric Loader default: 0.19.5
+Runtime: r58Playz/ikvmcraft
+Upstream revision: 62b4a29c483a2a4e80d85e689edf868958e5625c
+This is a browser build of the upstream runtime. Sign in with a legitimate Minecraft Java account.
+""")'
+          cat > runtime/frontend/dist/UPSTREAM-SOURCE.txt -c 'print("""Source: https://github.com/r58Playz/ikvmcraft
+Revision: 62b4a29c483a2a4e80d85e689edf868958e5625c
+License: GNU AGPL v3. The upstream license is included as IKVMCRAFT-LICENSE.txt.
+""")'
+          # Publish the complete static web app. The game itself is downloaded by
+          # the player after Microsoft authentication; no Mojang game JARs/assets
+          # are committed to this repository.
 
-      # Publish the complete static web app. The game itself is downloaded by
-      # the player after Microsoft authentication; no Mojang game JARs/assets
-      # are committed to this repository.
       - name: Publish browser runtime to web-build branch
         if: github.event_name == 'push'
         env:
