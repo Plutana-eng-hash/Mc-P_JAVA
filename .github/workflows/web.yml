@@ -149,6 +149,21 @@ jobs:
           # the player after Microsoft authentication; no Mojang game JARs/assets
           # are committed to this repository.
 
+      - name: Package and publish downloadable browser runtime ZIP
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd runtime/frontend/dist
+          zip -qr "$RUNNER_TEMP/plt-java-browser-runtime-1.16.5.zip" .
+          cd "$GITHUB_WORKSPACE"
+          TAG=plt-java-browser-runtime-1.16.5
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$RUNNER_TEMP/plt-java-browser-runtime-1.16.5.zip" --clobber
+          else
+            gh release create "$TAG" "$RUNNER_TEMP/plt-java-browser-runtime-1.16.5.zip" --title "Plt-JAVA Browser Runtime 1.16.5" --notes "Complete static browser runtime built from r58Playz/ikvmcraft. This is a browser runtime package, not an Android APK or offline Java JRE. Microsoft/Minecraft Java account authentication is required by upstream."
+          fi
+
       - name: Publish browser runtime to web-build branch
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
