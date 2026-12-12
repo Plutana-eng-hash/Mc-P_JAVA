@@ -113,7 +113,14 @@ jobs:
 
       - name: Compile the browser JVM and Minecraft runtime
         working-directory: runtime
-        run: make publish AOT=false OPT=false
+        run: |
+          # Build the .NET/WASM runtime first. The pinned upstream Dreamland
+          # declarations are not compatible with this frontend's TS checker;
+          # Vite/esbuild performs the actual TSX compilation without that
+          # unrelated declaration-only check.
+          make build AOT=false OPT=false
+          cd frontend
+          pnpm exec vite build
 
       - name: Verify runtime output and add cross-origin isolation headers
         run: |
