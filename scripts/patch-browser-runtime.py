@@ -3,10 +3,6 @@ from pathlib import Path
 path = Path("runtime/frontend/src/main.tsx")
 source = path.read_text()
 
-old_version = 'this.version = "26.2";'
-if old_version not in source:
-    raise SystemExit("Upstream Minecraft version default changed; refusing to patch.")
-source = source.replace(old_version, 'version="1.16.5"', 1)
 
 app_style = source.index("App.style = css")
 return_start = source.rfind("\n\treturn (", 0, app_style)
@@ -32,7 +28,22 @@ replacement = """
 	);
 """
 source = source[:return_start] + replacement + source[return_end:]
-if 'this.version = "1.16.5";' not in source or 'userType: "legacy"' not in source:
+
+# Keep the runtime focused on the game: remove upstream diagnostics and file-browser chrome.
+header_start = source.find('\n\t\t\t<div class="header">')
+canvas_start = source.find('\n\t\t\t<div class="canvas">', header_start)
+if header_start < 0 or canvas_start < 0:
+    raise SystemExit("Could not locate Runner header and canvas.")
+source = source[:header_start] + source[canvas_start:]
+source = source.replace('\n\t\t\t<LogView scrolling={true} />', '')
+source = source.replace('\n\t\t\t<OpfsExplorer open={use(this.fsOpen)} />', '')
+source = source.replace('class:inactive={use(this.downloadProgress).map(\\n\\t\\t\\t\\t\\t\\t\\t(progress) => progress === null\\n\\t\\t\\t\\t\\t\\t)}', '')
+source = source.replace('width: min(100%, calc(60dvh * 854 / 480));', 'width: 100%;')
+source = source.replace('height: auto;\\n\\t\\taspect-ratio: 854 / 480;\\n\\t\\tflex: none;', 'height: 100%;\\n\\t\\taspect-ratio: auto;\\n\\t\\tflex: 1;')
+source = source.replace('align-self: center;', 'align-self: stretch;')
+source = source.replace('font-size: clamp(1.25rem, 3vw, 2rem);', 'font-size: clamp(1rem, 2.5vw, 1.4rem);')
+source = source.replace('font-size: 4rem;', 'font-size: 1rem;')
+if 'version="1.16.5"' not in source or 'userType: "legacy"' not in source:
     raise SystemExit("Offline launch patch verification failed.")
 path.write_text(source)
 print("Patched IKVMcraft to mount its download-aware Minecraft 1.16.5 Runner with an offline legacy profile.")
