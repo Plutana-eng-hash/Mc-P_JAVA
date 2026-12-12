@@ -174,3 +174,5 @@ jobs:
         run: |
           echo "Static site files are on branch web-build."
           echo "Entry page: https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/web-build/index.html"  
+
+# Rebuild trigger: publish latest launcher changes to Cloudflare Pages.
