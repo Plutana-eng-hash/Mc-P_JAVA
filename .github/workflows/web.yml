@@ -46,16 +46,16 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Install Node.js and pnpm
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Install Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
           cache-dependency-path: runtime/frontend/pnpm-lock.yaml
-
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
 
       - name: Install native build tools
         run: |
