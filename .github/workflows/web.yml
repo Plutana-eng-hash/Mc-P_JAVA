@@ -88,9 +88,20 @@ jobs:
           assert 'this.fabric = "0.19.5";' in s
           PY
 
+      - name: Use the published Dreamland package
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("runtime/frontend/package.json")
+          s = p.read_text()
+          old = '"dreamland": "github:mercuryworkshop/dreamlandjs"'
+          assert old in s, "Upstream Dreamland dependency changed; review before patching"
+          p.write_text(s.replace(old, '"dreamland": "0.1.3"', 1))
+          PY
+
       - name: Install browser frontend dependencies
         working-directory: runtime/frontend
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --no-frozen-lockfile
 
       - name: Compile the browser JVM and Minecraft runtime
         working-directory: runtime
