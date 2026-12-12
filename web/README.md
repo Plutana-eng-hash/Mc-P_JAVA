@@ -1,31 +1,43 @@
-# Mc-P Java Web — Minecraft 1.16.5 workspace
+# Plt-JAVA — Minecraft Java 1.16.5 browser build
 
-This is an **independent browser-side project**. It does not modify, compile, or replace the Android APK.
+This web target now builds an actual browser JVM/runtime using [ikvmcraft](https://github.com/r58Playz/ikvmcraft), rather than presenting an empty folder setup page.
 
-## Build
+## What the build does
 
-The GitHub Actions workflow `.github/workflows/web.yml` validates and packages `web/index.html` as a downloadable artifact named `mc-p-java-web`. The artifact contains a standalone HTML file.
+- Compiles the upstream IKVM + Mono WebAssembly runtime and browser frontend.
+- Sets the launcher's default game version to **Minecraft Java 1.16.5**.
+- Sets the default Fabric Loader to **0.16.14**.
+- Publishes the complete static site to the `web-build` branch.
+- Adds cross-origin isolation headers needed for `SharedArrayBuffer`, threaded WebAssembly, and the browser filesystem.
 
-## Local use
+The game client, libraries, and assets are downloaded into browser storage after you sign in. This repository does not contain or redistribute Mojang's Minecraft JARs/assets.
 
-1. Download the `mc-p-java-web` artifact and extract `index.html`.
-2. Open it in a recent Chromium-based browser. If the browser blocks folder access from `file://`, serve the containing folder from localhost.
-3. Choose the folder containing the HTML file (or another folder you want to use). Approve read/write access.
-4. The page creates `.Minecraft/` and standard subfolders in that selected directory.
+## Requirements
 
-The browser File System Access API requires an explicit user gesture and permission. Browsers do not allow a page to silently write beside itself.
+- A current Chromium-based browser with WebAssembly, WebGPU/WebGL support, OPFS, and `SharedArrayBuffer`.
+- A legitimate Minecraft: Java Edition account. The upstream launcher uses Microsoft sign-in.
+- Enough device memory. The upstream runtime translates Java bytecode in WebAssembly and can be demanding; a low-memory phone may not be able to run it smoothly.
+- Serve the published site from a host that preserves the headers in `_headers`. **A raw GitHub file URL is not a playable website**, and GitHub Pages does not let this repository set the required response headers.
 
-## Runtime limitation — read before use
+## Hosting
 
-This artifact is currently a **storage/workspace bootstrap, not a playable Minecraft client**. The available Minecraft 1.16.5 WebAssembly port (giangnam0201/minecraft-web) is incomplete: essential game initialization and runtime systems are not implemented, so it cannot yet launch a playable world. This workflow deliberately does not package a fake launcher or report a playable build.
+After the `Build Minecraft Java 1.16.5 for the browser` workflow succeeds, deploy the contents of the `web-build` branch as a static site using Cloudflare Pages or Netlify. Keep the included `_headers` file at the site root. The headers are:
 
-A complete 1.16.5 browser runtime still needs a functioning Java-to-WebAssembly port, game initialization, rendering, audio, input, threading and filesystem integration. The browser workspace is separated so that work can be added without touching the Android build.
+- `Cross-Origin-Opener-Policy: same-origin`
+- `Cross-Origin-Embedder-Policy: require-corp`
 
-## Storage
+Without cross-origin isolation, the runtime will report that the browser is unsupported because `SharedArrayBuffer` is unavailable.
 
-The selected folder contains `.Minecraft/` with `versions`, `libraries`, `assets`, `saves`, `mods`, `resourcepacks`, `shaderpacks`, `config`, `logs` and `screenshots`. A directory handle is remembered in IndexedDB where supported; browser permission may need to be granted again.
+## Build source and license
 
-## Upstream research
+The browser runtime is built from the pinned upstream revision:
 
-- [giangnam0201/minecraft-web](https://github.com/giangnam0201/minecraft-web) — 1.16.5 TeaVM/WebAssembly experiment; currently incomplete.
-- [chiikabu/webcraft](https://github.com/chiikabu/webcraft) — a more mature browser client, but for Minecraft 26.3, not 1.16.5. Its build cannot be substituted for the requested version.
+- Repository: https://github.com/r58Playz/ikvmcraft
+- Revision: `62b4a29c483a2a4e80d85e689edf868958e5625c`
+- License: GNU AGPL v3; the upstream license and source reference are included in the published site.
+
+This is an unofficial project and is not approved by or associated with Mojang or Microsoft.
+
+## Android/APK isolation
+
+The web workflow only builds files under `web/` and the web runtime output. It does not edit the Android application source or `.github/workflows/android.yml`.
