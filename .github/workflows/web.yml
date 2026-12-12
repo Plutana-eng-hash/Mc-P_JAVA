@@ -159,6 +159,7 @@ jobs:
           # Preserve upstream browser runtime separately; root page is the matching Plt-JAVA launcher UI.
           mv "$RUNNER_TEMP/site/index.html" "$RUNNER_TEMP/site/runtime.html"
           cp web/index.html "$RUNNER_TEMP/site/index.html"
+          cp -R functions "$RUNNER_TEMP/site/functions"
           git switch --orphan web-build
           git rm -rf . >/dev/null 2>&1 || true
           git clean -fdx
