@@ -28,7 +28,18 @@ replacement = """
 		/>
 	);
 """
-source = source[:return_start] + replacement + source[return_end:]\n\n# Keep the upstream launcher declarations type-checked but never mounted.\nsource = source.replace('let threadDump = () => {', 'void toFixed;\\n\\tvoid threadDump;\\n\\tlet threadDump = () => {')\nsource = source.replace('let play = async (info: MinecraftAuthInfo) => {', 'let play = async (info: MinecraftAuthInfo) => {')\nsource = source.replace('\\n\\treturn (\\n\\t\\t<Runner', '\\n\\tvoid play;\\n\\tvoid Launcher;\\n\\treturn (\\n\\t\\t<Runner')
+source = source[:return_start] + replacement + source[return_end:]
+
+# Remove diagnostic-only code that is no longer rendered.
+source = source.replace('import { dumpWasmJit } from "./dotnet/jitbench";\\n','')
+source = source.replace('import { LogView } from "./ui/LogView";\\n','')
+thread_start = source.find('\\n\\tlet toFixed = (x: number) => x.toFixed(0);')
+thread_end = source.find('\\n\\treturn (', thread_start)
+if thread_start >= 0 and thread_end >= 0:
+    source = source[:thread_start] + source[thread_end:]
+
+# Keep the original launcher implementation type-checked but never mount it.
+source = source.replace('\\n\\treturn (\\n\\t\\t<Runner', '\\n\\tvoid play;\\n\\tvoid Launcher;\\n\\treturn (\\n\\t\\t<Runner')
 
 # Keep the runtime focused on the game: remove upstream diagnostics and file-browser chrome.
 header_start = source.find('\n\t\t\t<div class="header">')
