@@ -74,19 +74,43 @@ jobs:
         working-directory: runtime/loader
         run: dotnet workload restore IkvmWasm.csproj
 
-      - name: Pin the launcher to Minecraft 1.16.5
+      - name: Configure Minecraft 1.16.5 offline launch
         run: |
-          python3 -c '
+          python3 - <<'PY'
           from pathlib import Path
           p = Path("runtime/frontend/src/main.tsx")
           s = p.read_text()
-          assert "this.version = \"26.2\";" in s, "Upstream version default changed; review before patching"
-          assert "this.fabric = \"0.19.5\";" in s, "Upstream Fabric default changed; review before patching"
-          s = s.replace("this.version = \"26.2\";", "this.version = \"1.16.5\";", 1)
+          assert 'this.version = "26.2";' in s, "Upstream version default changed; review before patching"
+          assert 'this.fabric = "0.19.5";' in s, "Upstream Fabric default changed; review before patching"
+          s = s.replace('this.version = "26.2";', 'this.version = "1.16.5";', 1)
+          old = '''\treturn (
+\t\t<div>
+\t\t\t<div class="launcher" class:hidden={use(this.runner).map((x) => !!x)}>
+\t\t\t\t<Launcher
+\t\t\t\t\tversion={use(this.version)}
+\t\t\t\t\tfabric={use(this.fabric)}
+\t\t\t\t\tplay={play}
+\t\t\t\t/>
+\t\t\t</div>
+\t\t\t<div>{use(this.runner)}</div>
+\t\t</div>
+\t);'''
+          new = '''\tthis.cx.mount = () => {
+\t\tconst params = new URLSearchParams(location.search);
+\t\tconst rawName = params.get("username") || "Player";
+\t\tconst playerName = rawName.replace(/[^A-Za-z0-9_]/g, "").slice(0, 16) || "Player";
+\t\t// Legacy/offline profile: no Microsoft account or token is requested.
+\t\t// The native launcher generates the standard offline UUID when uuid is empty.
+\t\tplay({ playerName, uuid: "", accessToken: "0", userType: "legacy" });
+\t};
+\n\treturn <div><div>{use(this.runner)}</div></div>;'''
+          assert old in s, "Upstream App layout changed; refusing unsafe patch"
+          s = s.replace(old, new, 1)
           p.write_text(s)
-          assert "this.version = \"1.16.5\";" in s
-          assert "this.fabric = \"0.19.5\";" in s
-          '
+          assert 'this.version = "1.16.5";' in s
+          assert 'userType: "legacy"' in s
+          assert 'this.cx.mount = () =>' in s
+          PY
 
       - name: Pin Dreamland to the exact upstream lockfile revision
         run: |
@@ -138,7 +162,7 @@ jobs:
           Fabric Loader default: 0.19.5
           Runtime: r58Playz/ikvmcraft
           Upstream revision: 62b4a29c483a2a4e80d85e689edf868958e5625c
-          This is a browser build of the upstream runtime. Sign in with a legitimate Minecraft Java account.
+          This Plt-JAVA build launches Minecraft 1.16.5 with a local offline profile; Microsoft sign-in is disabled.
           EOF
           cat > runtime/frontend/dist/UPSTREAM-SOURCE.txt <<'EOF'
           Source: https://github.com/r58Playz/ikvmcraft
@@ -146,7 +170,7 @@ jobs:
           License: GNU AGPL v3. The upstream license is included as IKVMCRAFT-LICENSE.txt.
           EOF
           # Publish the complete static web app. The game itself is downloaded by
-          # the player after Microsoft authentication; no Mojang game JARs/assets
+          # the player at first launch; no Mojang game JARs/assets
           # are committed to this repository.
 
       - name: Publish browser runtime to web-build branch
