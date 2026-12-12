@@ -150,7 +150,7 @@ jobs:
           # are committed to this repository.
 
       - name: Publish browser runtime to web-build branch
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'web-1.16.5-browser-build')
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
