@@ -128,6 +128,9 @@ jobs:
           test -s runtime/frontend/dist/_framework/dotnet.js
           find runtime/frontend/dist -type f -size +0c | grep -q .
           cp web/_headers runtime/frontend/dist/_headers
+          # Vite emits a leftover TypeScript source module alongside the compiled JS.
+          # Cloudflare Pages Direct Upload rejects .ts files, so exclude this unused source.
+          rm -f runtime/frontend/dist/assets/index-*.ts
           cp runtime/LICENSE runtime/frontend/dist/IKVMCRAFT-LICENSE.txt
           cat > runtime/frontend/dist/BUILD-INFO.txt <<'EOF'
           Plt-JAVA browser runtime
@@ -142,14 +145,6 @@ jobs:
           Revision: 62b4a29c483a2a4e80d85e689edf868958e5625c
           License: GNU AGPL v3. The upstream license is included as IKVMCRAFT-LICENSE.txt.
           EOF
-
-      - name: Package browser build as a downloadable ZIP
-        uses: actions/upload-artifact@v4
-        with:
-          name: minecraft-1.16.5-browser-build
-          path: runtime/frontend/dist/
-          if-no-files-found: error
-          retention-days: 14
 
       # Publish the complete static web app. The game itself is downloaded by
       # the player after Microsoft authentication; no Mojang game JARs/assets
