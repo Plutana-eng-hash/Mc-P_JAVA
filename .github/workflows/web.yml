@@ -19,7 +19,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: minecraft-web-build-${{ github.event_name }}
+  group: minecraft-web-build-publish
   cancel-in-progress: true
 
 jobs:
