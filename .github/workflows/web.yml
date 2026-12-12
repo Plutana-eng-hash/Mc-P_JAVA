@@ -76,7 +76,7 @@ jobs:
 
       - name: Pin the launcher to Minecraft 1.16.5
         run: |
-          python3 - -c '
+          python3 -c '
           from pathlib import Path
           p = Path("runtime/frontend/src/main.tsx")
           s = p.read_text()
@@ -90,7 +90,7 @@ jobs:
 
       - name: Pin Dreamland to the exact upstream lockfile revision
         run: |
-          python3 - -c '
+          python3 -c '
           from pathlib import Path
           p = Path("runtime/frontend/package.json")
           s = p.read_text()
@@ -132,17 +132,19 @@ jobs:
           # Cloudflare Pages Direct Upload rejects .ts files, so exclude this unused source.
           rm -f runtime/frontend/dist/assets/index-*.ts
           cp runtime/LICENSE runtime/frontend/dist/IKVMCRAFT-LICENSE.txt
-          cat > runtime/frontend/dist/BUILD-INFO.txt -c 'print("""Plt-JAVA browser runtime
+          cat > runtime/frontend/dist/BUILD-INFO.txt <<'EOF'
+Plt-JAVA browser runtime
 Minecraft version default: 1.16.5
 Fabric Loader default: 0.19.5
 Runtime: r58Playz/ikvmcraft
 Upstream revision: 62b4a29c483a2a4e80d85e689edf868958e5625c
 This is a browser build of the upstream runtime. Sign in with a legitimate Minecraft Java account.
-""")'
-          cat > runtime/frontend/dist/UPSTREAM-SOURCE.txt -c 'print("""Source: https://github.com/r58Playz/ikvmcraft
+EOF
+          cat > runtime/frontend/dist/UPSTREAM-SOURCE.txt <<'EOF'
+Source: https://github.com/r58Playz/ikvmcraft
 Revision: 62b4a29c483a2a4e80d85e689edf868958e5625c
 License: GNU AGPL v3. The upstream license is included as IKVMCRAFT-LICENSE.txt.
-""")'
+EOF
           # Publish the complete static web app. The game itself is downloaded by
           # the player after Microsoft authentication; no Mojang game JARs/assets
           # are committed to this repository.
