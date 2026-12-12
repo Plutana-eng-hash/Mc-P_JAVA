@@ -1,8 +1,10 @@
-name: Build standalone HTML workspace
+name: Build Minecraft Java 1.16.5 for the browser
 
 on:
   workflow_dispatch:
   push:
+    branches:
+      - web-1.16.5-browser-build
     paths:
       - "web/**"
       - ".github/workflows/web.yml"
@@ -10,45 +12,119 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: minecraft-web-build
+  cancel-in-progress: false
+
 jobs:
   build-web:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
-      - name: Check out repository
+      - name: Check out Plt-JAVA
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Validate standalone HTML
-        run: |
-          test -s web/index.html
-          grep -q 'Minecraft Java' web/index.html
-          grep -q 'showDirectoryPicker' web/index.html
-          grep -q '.Minecraft' web/index.html
-          grep -q 'not yet a playable Minecraft' web/index.html
+      # ikvmcraft is the actual browser JVM + graphics/input/runtime layer.
+      # Pin the upstream revision so this build is reproducible.
+      - name: Check out ikvmcraft runtime
+        uses: actions/checkout@v4
+        with:
+          repository: r58Playz/ikvmcraft
+          ref: 62b4a29c483a2a4e80d85e689edf868958e5625c
+          path: runtime
 
-      - name: Package HTML
-        run: |
-          mkdir -p dist
-          cp web/index.html dist/index.html
-          cp web/README.md dist/README.txt
-          test -s dist/index.html
+      - name: Install .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
 
-      # Publish to a dedicated branch instead of Actions artifacts. This also
-      # works when the repository has exhausted its GitHub Actions artifact quota.
-      - name: Publish standalone HTML to web-build branch
+      - name: Install Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Node.js and pnpm
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: runtime/frontend/pnpm-lock.yaml
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Install native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential make python3 unzip wget
+
+      - name: Configure .NET WebAssembly workload
+        working-directory: runtime/loader
+        run: dotnet workload restore IkvmWasm.csproj
+
+      - name: Pin the launcher to Minecraft 1.16.5
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("runtime/frontend/src/main.tsx")
+          s = p.read_text()
+          assert 'this.version = "26.2";' in s, "Upstream version default changed; review before patching"
+          assert 'this.fabric = "0.19.5";' in s, "Upstream Fabric default changed; review before patching"
+          s = s.replace('this.version = "26.2";', 'this.version = "1.16.5";', 1)
+          s = s.replace('this.fabric = "0.19.5";', 'this.fabric = "0.16.14";', 1)
+          p.write_text(s)
+          PY
+
+      - name: Install browser frontend dependencies
+        working-directory: runtime/frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Compile the browser JVM and Minecraft runtime
+        working-directory: runtime
+        run: make publish AOT=false OPT=false
+
+      - name: Verify runtime output and add cross-origin isolation headers
+        run: |
+          test -s runtime/frontend/dist/index.html
+          test -s runtime/frontend/dist/_framework/dotnet.js
+          find runtime/frontend/dist -type f -size +0c | grep -q .
+          cp web/_headers runtime/frontend/dist/_headers
+          cp runtime/LICENSE runtime/frontend/dist/IKVMCRAFT-LICENSE.txt
+          cat > runtime/frontend/dist/BUILD-INFO.txt <<'EOF'
+          Plt-JAVA browser runtime
+          Minecraft version default: 1.16.5
+          Fabric Loader default: 0.16.14
+          Runtime: r58Playz/ikvmcraft
+          Upstream revision: 62b4a29c483a2a4e80d85e689edf868958e5625c
+          This is a browser build of the upstream runtime. Sign in with a legitimate Minecraft Java account.
+          EOF
+          cat > runtime/frontend/dist/UPSTREAM-SOURCE.txt <<'EOF'
+          Source: https://github.com/r58Playz/ikvmcraft
+          Revision: 62b4a29c483a2a4e80d85e689edf868958e5625c
+          License: GNU AGPL v3. The upstream license is included as IKVMCRAFT-LICENSE.txt.
+          EOF
+
+      # Publish the complete static web app. The game itself is downloaded by
+      # the player after Microsoft authentication; no Mojang game JARs/assets
+      # are committed to this repository.
+      - name: Publish browser runtime to web-build branch
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p "$RUNNER_TEMP/site"
+          cp -R runtime/frontend/dist/. "$RUNNER_TEMP/site/"
           git switch --orphan web-build
           git rm -rf . >/dev/null 2>&1 || true
-          cp -R dist/. .
-          git add index.html README.txt
-          git commit -m "Publish standalone Minecraft web workspace"
+          cp -R "$RUNNER_TEMP/site/." .
+          git add .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish Minecraft 1.16.5 browser runtime"
           git push --force origin HEAD:web-build
 
-      - name: Show published file
+      - name: Report published build
         run: |
-          echo "Standalone HTML: https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/web-build/index.html"
+          echo "Static site files are on branch web-build."
+          echo "Entry page: https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/web-build/index.html"
