@@ -6,7 +6,7 @@ This web target now builds an actual browser JVM/runtime using [ikvmcraft](https
 
 - Compiles the upstream IKVM + Mono WebAssembly runtime and browser frontend.
 - Sets the launcher's default game version to **Minecraft Java 1.16.5**.
-- Sets the default Fabric Loader to **0.16.14**.
+- Sets the default Fabric Loader to **0.19.5**.
 - Publishes the complete static site to the `web-build` branch.
 - Adds cross-origin isolation headers needed for `SharedArrayBuffer`, threaded WebAssembly, and the browser filesystem.
 
