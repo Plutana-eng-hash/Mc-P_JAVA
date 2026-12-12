@@ -1,0 +1,41 @@
+name: Build standalone HTML workspace
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "web/**"
+      - ".github/workflows/web.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate standalone HTML
+        run: |
+          test -s web/index.html
+          grep -q 'Minecraft Java' web/index.html
+          grep -q 'showDirectoryPicker' web/index.html
+          grep -q '.Minecraft' web/index.html
+          grep -q 'not yet a playable Minecraft' web/index.html
+
+      - name: Package HTML
+        run: |
+          mkdir -p dist
+          cp web/index.html dist/index.html
+          cp web/README.md dist/README.txt
+          test -s dist/index.html
+
+      - name: Upload standalone HTML artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mc-p-java-web
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
