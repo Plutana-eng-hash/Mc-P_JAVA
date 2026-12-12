@@ -64,7 +64,53 @@ launcher = Path("runtime/loader/MinecraftLauncher.cs")
 launcher_source = launcher.read_text()
 old_md5 = """\t\tvar digest = java.security.MessageDigest.getInstance("MD5"); // mono-wasm doesn't have md5 but ikvm does lol
 \t\tvar hash = digest.digest(Encoding.UTF8.GetBytes($"OfflinePlayer:{playerName}"));"""
-new_md5 = """\t\tvar hash = System.Security.Cryptography.MD5.HashData(Encoding.UTF8.GetBytes($"OfflinePlayer:{playerName}"));"""
+new_md5 = """\t\tvar hash = ComputeOfflineMd5(Encoding.UTF8.GetBytes($"OfflinePlayer:{playerName}"));"""
+if "private static byte[] ComputeOfflineMd5(" not in launcher_source:
+    helper = """
+\tprivate static byte[] ComputeOfflineMd5(byte[] input)
+\t{
+\t\t// Small self-contained RFC 1321 implementation. It avoids platform crypto
+\t\t// providers, which are not available in this Mono/WebAssembly build.
+\t\tuint[] shifts = { 7,12,17,22, 5,9,14,20, 4,11,16,23, 6,10,15,21 };
+\t\tuint[] k = new uint[64];
+\t\tfor (int i = 0; i < 64; i++) k[i] = (uint)(Math.Abs(Math.Sin(i + 1)) * 4294967296.0);
+\t\tint paddedLength = ((input.Length + 9 + 63) / 64) * 64;
+\t\tbyte[] data = new byte[paddedLength];
+\t\tBuffer.BlockCopy(input, 0, data, 0, input.Length);
+\t\tdata[input.Length] = 0x80;
+\t\tulong bitLength = (ulong)input.Length * 8;
+\t\tfor (int i = 0; i < 8; i++) data[paddedLength - 8 + i] = (byte)(bitLength >> (8 * i));
+\t\tuint a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+\t\tfor (int offset = 0; offset < data.Length; offset += 64)
+\t\t{
+\t\t\tuint[] m = new uint[16];
+\t\t\tfor (int i = 0; i < 16; i++) m[i] = (uint)(data[offset+i*4] | data[offset+i*4+1]<<8 | data[offset+i*4+2]<<16 | data[offset+i*4+3]<<24);
+\t\t\tuint a=a0, b=b0, c=c0, d=d0;
+\t\t\tfor (int i = 0; i < 64; i++)
+\t\t\t{
+\t\t\t\tuint f, g, shift;
+\t\t\t\tif (i < 16) { f=(b & c) | (~b & d); g=(uint)i; shift=shifts[i%4]; }
+\t\t\t\telse if (i < 32) { f=(d & b) | (~d & c); g=(uint)((5*i+1)%16); shift=shifts[4+i%4]; }
+\t\t\t\telse if (i < 48) { f=b ^ c ^ d; g=(uint)((3*i+5)%16); shift=shifts[8+i%4]; }
+\t\t\t\telse { f=c ^ (b | ~d); g=(uint)((7*i)%16); shift=shifts[12+i%4]; }
+\t\t\t\tuint temp=d; d=c; c=b;
+\t\t\t\tuint x=unchecked(a + f + k[i] + m[g]);
+\t\t\t\tb=unchecked(b + ((x << (int)shift) | (x >> (32-(int)shift))));
+\t\t\t\ta=temp;
+\t\t\t}
+\t\t\ta0=unchecked(a0+a); b0=unchecked(b0+b); c0=unchecked(c0+c); d0=unchecked(d0+d);
+\t\t}
+\t\tbyte[] hash = new byte[16];
+\t\tuint[] words={a0,b0,c0,d0};
+\t\tfor(int i=0;i<4;i++) for(int j=0;j<4;j++) hash[i*4+j]=(byte)(words[i]>>(8*j));
+\t\treturn hash;
+\t}
+
+"""
+    marker = "\tprivate static void SetSystemProperty(string key, string value)"
+    if marker not in launcher_source: raise SystemExit("Could not locate helper insertion point.")
+    launcher_source = launcher_source.replace(marker, helper + marker, 1)
+
 if old_md5 not in launcher_source:
     raise SystemExit("Could not locate the upstream offline UUID MD5 call; refusing to patch.")
 launcher_source = launcher_source.replace(old_md5, new_md5, 1)
