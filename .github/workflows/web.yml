@@ -8,13 +8,19 @@ on:
     paths:
       - "web/**"
       - ".github/workflows/web.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "web/**"
+      - ".github/workflows/web.yml"
 
 permissions:
   contents: write
 
 concurrency:
   group: minecraft-web-build
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-web:
@@ -75,7 +81,6 @@ jobs:
           assert 'this.version = "26.2";' in s, "Upstream version default changed; review before patching"
           assert 'this.fabric = "0.19.5";' in s, "Upstream Fabric default changed; review before patching"
           s = s.replace('this.version = "26.2";', 'this.version = "1.16.5";', 1)
-          s = s.replace('this.fabric = "0.19.5";', 'this.fabric = "0.16.14";', 1)
           p.write_text(s)
           PY
 
@@ -97,7 +102,7 @@ jobs:
           cat > runtime/frontend/dist/BUILD-INFO.txt <<'EOF'
           Plt-JAVA browser runtime
           Minecraft version default: 1.16.5
-          Fabric Loader default: 0.16.14
+          Fabric Loader default: 0.19.5
           Runtime: r58Playz/ikvmcraft
           Upstream revision: 62b4a29c483a2a4e80d85e689edf868958e5625c
           This is a browser build of the upstream runtime. Sign in with a legitimate Minecraft Java account.
