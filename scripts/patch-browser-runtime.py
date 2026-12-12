@@ -33,6 +33,7 @@ source = source[:return_start] + replacement + source[return_end:]
 # Remove diagnostic-only code that is no longer rendered.
 source = source.replace('import { dumpWasmJit } from "./dotnet/jitbench";\\n','')
 source = source.replace('import { LogView } from "./ui/LogView";\\n','')
+source = source.replace('import { OpfsExplorer } from "./fs";\\n','')
 thread_start = source.find('\\n\\tlet toFixed = (x: number) => x.toFixed(0);')
 thread_end = source.find('\\n\\treturn (', thread_start)
 if thread_start >= 0 and thread_end >= 0:
