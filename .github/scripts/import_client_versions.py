@@ -513,7 +513,7 @@ for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launch
     def contains_options(container):
         ids = {v.get(A + "id", "").split("/", 1)[-1]
                for v in container.iter()}
-        return "news_button" in ids and "open_files_button" in ids
+        return {"custom_control_button", "install_jar_button", "open_files_button"}.issubset(ids)
     old = None
     if scroll is not None:
         old = next((c for c in scroll.iter()
@@ -533,10 +533,11 @@ for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launch
     for view in old.iter():
         view_id = view.get(A + "id", "")
         if view_id.startswith("@+id/"): found[view_id.split("/", 1)[1]] = view
-    names = ("news_button", "discord_button", "custom_control_button",
-             "install_jar_button", "share_logs_button", "open_files_button")
+    names = ("custom_control_button", "install_jar_button", "open_files_button")
     for name in names:
         if name not in found: raise SystemExit("Missing " + name + " in " + layout_name)
+    # Some launcher variants remove the news/Discord/Share Logs entries or
+    # move shortcuts and skins into this same container. Keep what exists.
     stack = ET.Element("LinearLayout", {
         A+"layout_width":"match_parent", A+"layout_height":"wrap_content",
         A+"orientation":"vertical", A+"paddingStart":"10dp", A+"paddingEnd":"10dp",
@@ -544,20 +545,33 @@ for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launch
     social = ET.SubElement(stack, "LinearLayout", {
         A+"layout_width":"match_parent", A+"layout_height":"wrap_content",
         A+"orientation":"horizontal", A+"gravity":"center", A+"layout_marginBottom":"4dp"})
-    for name in ("news_button", "discord_button"):
-        button = found[name]
-        button.set(A+"layout_width", "0dp"); button.set(A+"layout_height", "54dp")
-        button.set(A+"layout_weight", "1"); button.set(A+"layout_margin", "4dp")
-        for attr in list(button.attrib):
-            if attr.startswith(APP+"layout_constraint"): button.attrib.pop(attr, None)
-        social.append(button)
+    social_buttons = [found[n] for n in ("news_button", "discord_button") if n in found]
+    if social_buttons:
+        for button in social_buttons:
+            button.set(A+"layout_width", "0dp" if len(social_buttons) == 2 else "match_parent")
+            button.set(A+"layout_height", "54dp")
+            if len(social_buttons) == 2: button.set(A+"layout_weight", "1")
+            button.set(A+"layout_margin", "4dp")
+            for attr in list(button.attrib):
+                if attr.startswith(APP+"layout_constraint"): button.attrib.pop(attr, None)
+            social.append(button)
+        if len(social_buttons) == 2: stack.append(social)
     for name in ("custom_control_button", "install_jar_button", "share_logs_button", "open_files_button"):
+        if name not in found: continue
         button = found[name]
         button.set(A+"layout_width", "match_parent"); button.set(A+"layout_height", "54dp")
         button.set(A+"layout_marginTop", "4dp"); button.set(A+"layout_marginBottom", "4dp")
         for attr in list(button.attrib):
             if attr.startswith(APP+"layout_constraint"): button.attrib.pop(attr, None)
         stack.append(button)
+    # Preserve additional launcher entries (shortcut grid, skins, etc.) that
+    # may share the old options container; don't silently discard them.
+    known = set(found.values())
+    for child in list(old):
+        if child not in known and child.tag != "androidx.constraintlayout.widget.Guideline":
+            for attr in list(child.attrib):
+                if attr.startswith(APP+"layout_constraint"): child.attrib.pop(attr, None)
+            stack.append(child)
     custom = ET.Element("com.kdt.mcgui.LauncherMenuButton", {
         A+"id":"@+id/custom_client_button", A+"layout_width":"match_parent",
         A+"layout_height":"54dp", A+"layout_marginTop":"4dp",
