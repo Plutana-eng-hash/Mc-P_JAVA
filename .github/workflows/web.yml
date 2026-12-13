@@ -109,6 +109,12 @@ jobs:
           # Vite/esbuild performs the actual TSX compilation without that
           # unrelated declaration-only check.
           make build AOT=false OPT=false
+          # The bundled IKVM JDK image currently contains an invalid tzdb.dat.
+          # Replace it with the valid timezone database shipped with the installed JDK.
+          test -s "$JAVA_HOME/lib/tzdb.dat"
+          test -d frontend/public/image/lib
+          cp "$JAVA_HOME/lib/tzdb.dat" frontend/public/image/lib/tzdb.dat
+          test -s frontend/public/image/lib/tzdb.dat
           cd frontend
           pnpm exec vite build
 
