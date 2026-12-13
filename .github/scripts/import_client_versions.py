@@ -388,3 +388,162 @@ icon.write_text("""<?xml version="1.0" encoding="utf-8"?>
                           M10,16 H12 V18 H10 Z" />
 </vector>
 """)
+
+# FINAL CLIENT-MENU / LAYOUT PASS
+main_source = java.read_text()
+main_source = main_source.replace("        Button mDeleteCustomClientButton = view.findViewById(R.id.delete_custom_client_button);\n", "")
+main_source = main_source.replace("        mDeleteCustomClientButton.setOnClickListener(v -> confirmDeleteCustomClient());\n", "")
+
+spinner = root / "java/com/kdt/mcgui/mcVersionSpinner.java"
+if not spinner.exists(): raise SystemExit("mcVersionSpinner.java was not found")
+sp = spinner.read_text()
+for imp in ("import net.kdt.pojavlaunch.value.launcherprofiles.LauncherProfiles;",
+            "import net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile;"):
+    if imp not in sp:
+        sp = sp.replace("import net.kdt.pojavlaunch.Tools;", "import net.kdt.pojavlaunch.Tools;\n" + imp, 1)
+anchor = "        mListView.setOnItemClickListener((parent, view, position, id) -> {"
+if "setOnItemLongClickListener" not in sp:
+    if anchor not in sp: raise SystemExit("Could not find version dropdown item listener")
+    long_click = """
+        // Long-press an imported client to open its own actions menu.
+        mListView.setOnItemLongClickListener((parent, row, position, id) -> {
+            Object selected = mProfileAdapter.getItem(position);
+            if (!(selected instanceof String)) return false;
+            String profileKey = (String) selected;
+            LauncherProfiles.load();
+            MinecraftProfile profile = LauncherProfiles.mainProfileJson.profiles.get(profileKey);
+            if (profile == null || !profile.pltCustomClient) return false;
+            net.kdt.pojavlaunch.fragments.MainMenuFragment.showCustomClientActions(
+                    getContext(), profileKey, () -> {
+                        mProfileAdapter.reloadProfiles();
+                        setProfileSelection(0);
+                    });
+            return true;
+        });
+
+"""
+    sp = sp.replace(anchor, long_click + anchor, 1)
+spinner.write_text(sp)
+
+if "showCustomClientActions(" not in main_source:
+    methods = r"""
+    public static void showCustomClientActions(android.content.Context context,
+            String profileKey, Runnable afterDelete) {
+        LauncherProfiles.load();
+        MinecraftProfile profile = LauncherProfiles.mainProfileJson.profiles.get(profileKey);
+        if (profile == null || !profile.pltCustomClient) return;
+        new androidx.appcompat.app.AlertDialog.Builder(context)
+                .setTitle(profile.name == null ? "Custom Client" : profile.name)
+                .setMessage("Manage this imported client.")
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Delete Custom Client", (dialog, which) ->
+                        confirmCustomClientDeletion(context, profileKey, profile, afterDelete))
+                .show();
+    }
+
+    private static void confirmCustomClientDeletion(android.content.Context context,
+            String profileKey, MinecraftProfile profile, Runnable afterDelete) {
+        new androidx.appcompat.app.AlertDialog.Builder(context)
+                .setTitle("Delete " + profile.name + "?")
+                .setMessage("This removes this custom client's version folder and launcher entry. Downloaded Minecraft versions are not affected.")
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Delete", (dialog, which) -> {
+                    try {
+                        File versionsRoot = new File(Tools.DIR_HOME_VERSION).getCanonicalFile();
+                        File versionDir = new File(versionsRoot, profile.lastVersionId).getCanonicalFile();
+                        if (versionDir.getParentFile() == null
+                                || !versionDir.getParentFile().equals(versionsRoot)
+                                || !new File(versionDir, ".plt-source-uri").isFile())
+                            throw new java.io.IOException("This folder is not a verified imported custom client.");
+                        deleteCustomClientTree(versionDir);
+                        LauncherProfiles.mainProfileJson.profiles.remove(profileKey);
+                        if (LauncherProfiles.mainProfileJson.profiles.isEmpty()) {
+                            LauncherProfiles.mainProfileJson.profiles.put(
+                                    LauncherProfiles.getFreeProfileKey(), MinecraftProfile.getDefaultProfile());
+                        }
+                        String nextKey = LauncherProfiles.mainProfileJson.profiles.keySet().iterator().next();
+                        LauncherProfiles.write();
+                        LauncherPreferences.DEFAULT_PREF.edit()
+                                .putString(LauncherPreferences.PREF_KEY_CURRENT_PROFILE, nextKey).apply();
+                        if (afterDelete != null) afterDelete.run();
+                        android.widget.Toast.makeText(context, "Custom client deleted", android.widget.Toast.LENGTH_SHORT).show();
+                    } catch (Exception error) {
+                        new androidx.appcompat.app.AlertDialog.Builder(context)
+                                .setTitle("Delete failed")
+                                .setMessage(error.getMessage() == null ? error.toString() : error.getMessage())
+                                .setPositiveButton(android.R.string.ok, null).show();
+                    }
+                }).show();
+    }
+
+    private static void deleteCustomClientTree(File directory) throws java.io.IOException {
+        File[] children = directory.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                if (child.isDirectory()) deleteCustomClientTree(child);
+                else if (!child.delete()) throw new java.io.IOException("Could not delete " + child.getName());
+            }
+        }
+        if (!directory.delete()) throw new java.io.IOException("Could not delete the custom client folder.");
+    }
+
+"""
+    method_anchor = "    private void runInstallerWithConfirmation(boolean isCustomArgs) {"
+    if method_anchor not in main_source: raise SystemExit("Could not find MainMenuFragment method insertion point")
+    main_source = main_source.replace(method_anchor, methods + method_anchor, 1)
+java.write_text(main_source)
+
+# Replace the launcher options with a vertical, scrollable stack in both orientations.
+import xml.etree.ElementTree as ET
+ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+ET.register_namespace("app", "http://schemas.android.com/apk/res-auto")
+ET.register_namespace("tools", "http://schemas.android.com/tools")
+A = "{http://schemas.android.com/apk/res/android}"
+APP = "{http://schemas.android.com/apk/res-auto}"
+for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launcher.xml"):
+    layout_file = res / layout_name
+    if not layout_file.exists(): continue
+    tree = ET.parse(layout_file)
+    screen = tree.getroot()
+    scroll = screen.find("ScrollView")
+    if scroll is None: raise SystemExit("Launcher options ScrollView missing in " + layout_name)
+    old = next((c for c in list(scroll) if c.tag.endswith("ConstraintLayout")), None)
+    if old is None: raise SystemExit("Launcher options container missing in " + layout_name)
+    found = {}
+    for view in old.iter():
+        view_id = view.get(A + "id", "")
+        if view_id.startswith("@+id/"): found[view_id.split("/", 1)[1]] = view
+    names = ("news_button", "discord_button", "custom_control_button",
+             "install_jar_button", "share_logs_button", "open_files_button")
+    for name in names:
+        if name not in found: raise SystemExit("Missing " + name + " in " + layout_name)
+    stack = ET.Element("LinearLayout", {
+        A+"layout_width":"match_parent", A+"layout_height":"wrap_content",
+        A+"orientation":"vertical", A+"paddingStart":"10dp", A+"paddingEnd":"10dp",
+        A+"paddingTop":"8dp", A+"paddingBottom":"12dp"})
+    social = ET.SubElement(stack, "LinearLayout", {
+        A+"layout_width":"match_parent", A+"layout_height":"wrap_content",
+        A+"orientation":"horizontal", A+"gravity":"center", A+"layout_marginBottom":"4dp"})
+    for name in ("news_button", "discord_button"):
+        button = found[name]
+        button.set(A+"layout_width", "0dp"); button.set(A+"layout_height", "54dp")
+        button.set(A+"layout_weight", "1"); button.set(A+"layout_margin", "4dp")
+        for attr in list(button.attrib):
+            if attr.startswith(APP+"layout_constraint"): button.attrib.pop(attr, None)
+        social.append(button)
+    for name in ("custom_control_button", "install_jar_button", "share_logs_button", "open_files_button"):
+        button = found[name]
+        button.set(A+"layout_width", "match_parent"); button.set(A+"layout_height", "54dp")
+        button.set(A+"layout_marginTop", "4dp"); button.set(A+"layout_marginBottom", "4dp")
+        for attr in list(button.attrib):
+            if attr.startswith(APP+"layout_constraint"): button.attrib.pop(attr, None)
+        stack.append(button)
+    custom = ET.Element("com.kdt.mcgui.LauncherMenuButton", {
+        A+"id":"@+id/custom_client_button", A+"layout_width":"match_parent",
+        A+"layout_height":"54dp", A+"layout_marginTop":"4dp",
+        A+"layout_marginBottom":"4dp", A+"drawableStart":"@drawable/plt_custom_client_icon",
+        A+"text":"Custom Client"})
+    custom.set("style", "@style/LauncherMenuButton.Universal")
+    stack.append(custom)
+    scroll.remove(old); scroll.append(stack)
+    tree.write(layout_file, encoding="utf-8", xml_declaration=True)
