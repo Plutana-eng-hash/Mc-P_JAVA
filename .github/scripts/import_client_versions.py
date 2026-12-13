@@ -345,7 +345,7 @@ for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launch
         # Insert before the inner ConstraintLayout closes inside the ScrollView.
         # The overlay pass serializes these layouts; tolerate formatting/namespace differences.
         inner_close = re.search(
-            r"</androidx\\.constraintlayout\\.widget\\.ConstraintLayout>\\s*</(?:[A-Za-z0-9_.]+:)?ScrollView>",
+            r"</androidx\.constraintlayout\.widget\.ConstraintLayout>\s*</(?:[A-Za-z0-9_.]+:)?ScrollView>",
             xml
         )
         if inner_close is None:
