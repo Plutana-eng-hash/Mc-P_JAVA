@@ -39,6 +39,55 @@ thread_end = source.find('\\n\\treturn (', thread_start)
 if thread_start >= 0 and thread_end >= 0:
     source = source[:thread_start] + source[thread_end:]
 
+# Request persistent origin storage before the first large OPFS download.
+# This does not enlarge the browser quota, but prevents eviction and records useful diagnostics.
+storage_preflight = """
+			try {
+				const storage = navigator.storage;
+				let persistent = false;
+				try { persistent = storage.persist ? await storage.persist() : false; } catch (storageError) {
+					console.warn("[storage] Persistence request unavailable.", storageError);
+				}
+				const estimate = storage.estimate ? await storage.estimate() : {};
+				const used = estimate.usage ?? 0;
+				const quota = estimate.quota ?? 0;
+				console.info(`[storage] OPFS available: ${Math.max(0, quota - used)} bytes; used: ${used}; quota: ${quota}; persistent: ${persistent}`);
+			} catch (storageError) {
+				console.warn("[storage] Could not inspect browser storage.", storageError);
+			}
+"""
+start_marker = "\t\ttry {\n\t\t\tif (!runtimeReady) {"
+if start_marker not in source:
+    raise SystemExit("Could not locate Runner startup block for storage preflight.")
+source = source.replace(start_marker, "\t\ttry {\n" + storage_preflight + "\t\t\tif (!runtimeReady) {", 1)
+
+catch_old = """\t\t} catch (error) {
+\t\t\tconsole.error("Minecraft launch failed", error);
+\t\t\tthis.loadState = "Launch failed";
+\t\t\tthis.loadError = error instanceof Error ? error.message : String(error);
+\t\t\tthis.downloadProgress = null;
+"""
+catch_new = """\t\t} catch (error) {
+\t\t\tconsole.error("Minecraft launch failed", error);
+\t\t\tthis.loadState = "Launch failed";
+\t\t\tconst message = error instanceof Error ? error.message : String(error);
+\t\t\tif ((error instanceof DOMException && error.name === "QuotaExceededError") || /quota/i.test(message)) {
+\t\t\t\tlet storageDetails = "";
+\t\t\t\ttry {
+\t\t\t\t\tconst estimate = await navigator.storage.estimate();
+\t\t\t\t\tconst used = estimate.usage ?? 0, quota = estimate.quota ?? 0;
+\t\t\t\t\tstorageDetails = `\\nStorage used: ${(used / 1048576).toFixed(1)} MiB; quota: ${(quota / 1048576).toFixed(1)} MiB; available: ${(Math.max(0, quota - used) / 1048576).toFixed(1)} MiB.`;
+\t\t\t\t} catch {}
+\t\t\t\tthis.loadError = "The browser ran out of storage while downloading Minecraft 1.16.5. Free up device storage, then retry. Existing downloaded files were not cleared." + storageDetails + "\\nOriginal error: " + message;
+\t\t\t} else {
+\t\t\t\tthis.loadError = message;
+\t\t\t}
+\t\t\tthis.downloadProgress = null;
+"""
+if catch_old not in source:
+    raise SystemExit("Could not locate Runner error handler.")
+source = source.replace(catch_old, catch_new, 1)
+
 # Keep the original launcher implementation type-checked but never mount it.
 source = source.replace('\\n\\treturn (\\n\\t\\t<Runner', '\\n\\tvoid play;\\n\\tvoid Launcher;\\n\\treturn (\\n\\t\\t<Runner')
 
