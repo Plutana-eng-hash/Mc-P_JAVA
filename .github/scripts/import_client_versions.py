@@ -340,11 +340,11 @@ for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launch
     if not layout.exists(): continue
     xml = layout.read_text()
     xml, _ = re.subn(
-        r'\\s*<com\\.kdt\\.mcgui\\.LauncherMenuButton\\s+android:id="@\\+id/delete_custom_client_button".*?/>',
+        r'\s*<com\.kdt\.mcgui\.LauncherMenuButton\s+android:id="@\+id/delete_custom_client_button".*?/>',
         '', xml, flags=re.S
     )
     xml, _ = re.subn(
-        r'\\s*<com\\.kdt\\.mcgui\\.LauncherMenuButton\\s+android:id="@\\+id/custom_client_button".*?/>',
+        r'\s*<com\.kdt\.mcgui\.LauncherMenuButton\s+android:id="@\+id/custom_client_button".*?/>',
         '', xml, flags=re.S
     )
     custom = """
