@@ -1,0 +1,3 @@
+Source: https://github.com/r58Playz/ikvmcraft
+Revision: e0021b4c5b4d7579649e033b6e00bb9a8125339d
+License: GNU AGPL v3. The upstream license is included as IKVMCRAFT-LICENSE.txt.

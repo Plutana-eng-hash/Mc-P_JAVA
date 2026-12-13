@@ -1,0 +1,6 @@
+Plt-JAVA browser runtime
+Minecraft version default: 1.16.5
+Fabric Loader default: 0.19.5
+Runtime: r58Playz/ikvmcraft
+Upstream revision: e0021b4c5b4d7579649e033b6e00bb9a8125339d
+This Plt-JAVA build launches Minecraft 1.16.5 with a local offline profile; Microsoft sign-in is disabled.
