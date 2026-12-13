@@ -13,6 +13,37 @@ if old_fetchbase not in dotnet_source:
     raise SystemExit("Could not locate runtime FetchFS base URL.")
 dotnet_index.write_text(dotnet_source.replace(old_fetchbase, new_fetchbase, 1))
 
+# Inspect the exact file FetchFS exposes to the JVM before Java initializes TZDB.
+# The published static asset is verified separately in the workflow; this probe tells us
+# whether FetchFS mounted those same bytes at /ikvm/lib/tzdb.dat and which java.home Java uses.
+ikvm_cs = Path("runtime/loader/IkvmWasm.cs")
+ikvm_source = ikvm_cs.read_text()
+tzdb_mount = '            Emscripten.MountFetchFile(0, "/ikvm/lib/tzdb.dat");'
+tzdb_probe = tzdb_mount + """
+            try
+            {
+                var tzdbBytes = File.ReadAllBytes("/ikvm/lib/tzdb.dat");
+                var tzdbHeader = Convert.ToHexString(tzdbBytes.Take(Math.Min(12, tzdbBytes.Length)).ToArray());
+                Console.WriteLine($"[tzdb] FetchFS /ikvm/lib/tzdb.dat: {tzdbBytes.Length} bytes; header={tzdbHeader}");
+            }
+            catch (Exception tzdbError)
+            {
+                Console.WriteLine("[tzdb] Could not read mounted file: " + tzdbError);
+                throw;
+            }
+"""
+if tzdb_mount not in ikvm_source:
+    raise SystemExit("Could not locate TZDB FetchFS mount for diagnostics.")
+ikvm_source = ikvm_source.replace(tzdb_mount, tzdb_probe, 1)
+init_marker = "            InitializeJava(jars, props);"
+init_probe = init_marker + """
+            Console.WriteLine("[tzdb] Java java.home=" + java.lang.System.getProperty("java.home"));
+"""
+if init_marker not in ikvm_source:
+    raise SystemExit("Could not locate Java initialization for java.home diagnostics.")
+ikvm_source = ikvm_source.replace(init_marker, init_probe, 1)
+ikvm_cs.write_text(ikvm_source)
+
 path = Path("runtime/frontend/src/main.tsx")
 source = path.read_text()
 
