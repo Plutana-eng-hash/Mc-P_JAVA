@@ -47,7 +47,7 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
-      - name: Install Java 21
+      - name: Install Java 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -118,7 +118,7 @@ jobs:
           source = Path(os.environ["JAVA_HOME"]) / "lib/tzdb.dat"
           target = Path("frontend/public/image/lib/tzdb.dat")
           data = source.read_bytes()
-          expected = b"\\x01\\x00\\x04TZDB"
+          expected = b"\x01\x00\x04TZDB"
           if not data.startswith(expected):
               raise SystemExit(f"JDK 25 tzdb.dat has an unexpected header: {data[:12].hex(' ')}")
           target.parent.mkdir(parents=True, exist_ok=True)
