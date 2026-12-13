@@ -109,11 +109,12 @@ method_code = r"""
             copyImportedFile(jarUri, new File(versionDir, versionId + ".jar"));
             copyImportedFile(jsonUri, new File(versionDir, versionId + ".json"));
 
+            final String importedVersionId = versionId;
             requireActivity().runOnUiThread(() -> {
                 mVersionSpinner.reloadProfiles();
                 new androidx.appcompat.app.AlertDialog.Builder(requireContext())
                         .setTitle("Client version imported")
-                        .setMessage(versionId + " was added to the Installed versions list.")
+                        .setMessage(importedVersionId + " was added to the Installed versions list.")
                         .setPositiveButton(android.R.string.ok, null).show();
             });
         } catch (Exception error) {
