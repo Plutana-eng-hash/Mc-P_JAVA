@@ -330,45 +330,70 @@ elif "if (minecraftProfile.pltCustomClient) versionName = null;" not in a:
     raise SystemExit("Could not locate ProfileAdapter version label logic")
 adapter.write_text(a)
 
-# Move Custom Client and Delete Custom Client to the very bottom of the scrollable options.
+# Place Custom Client in its own full-width row. The replacement PLT-JAVA
+# layout uses a vertical plt_menu_rows with nested horizontal button rows;
+# inserting after open_files_button itself would put this button in the
+# two-column row and clip it. Remove any legacy home-screen delete control.
 res = root / "res"
 for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launcher.xml"):
     layout = res / layout_name
     if not layout.exists(): continue
     xml = layout.read_text()
-    # Remove the previous importer button block if an older build script inserted it.
-    xml = re.sub(r'\s*<com\.kdt\.mcgui\.LauncherMenuButton\s+android:id="@\+id/import_version_folder_button".*?/>', '', xml, flags=re.S)
-    if "custom_client_button" not in xml:
-        buttons = """
-            <com.kdt.mcgui.LauncherMenuButton
-                android:id="@+id/custom_client_button"
-                style="@style/LauncherMenuButton.Universal"
-                android:layout_width="match_parent"
-                android:drawableStart="@drawable/plt_custom_client_icon"
-                android:text="Custom Client"
-                android:layout_marginTop="8dp"
-                app:layout_constraintTop_toBottomOf="@id/open_files_button" />
-            <com.kdt.mcgui.LauncherMenuButton
-                android:id="@+id/delete_custom_client_button"
-                style="@style/LauncherMenuButton.Universal"
-                android:layout_width="match_parent"
-                android:drawableStart="@android:drawable/ic_menu_delete"
-                android:text="Delete Custom Client"
-                app:layout_constraintTop_toBottomOf="@id/custom_client_button" />
+    xml, _ = re.subn(
+        r'\\s*<com\\.kdt\\.mcgui\\.LauncherMenuButton\\s+android:id="@\\+id/delete_custom_client_button".*?/>',
+        '', xml, flags=re.S
+    )
+    xml, _ = re.subn(
+        r'\\s*<com\\.kdt\\.mcgui\\.LauncherMenuButton\\s+android:id="@\\+id/custom_client_button".*?/>',
+        '', xml, flags=re.S
+    )
+    custom = """
+        <com.kdt.mcgui.LauncherMenuButton
+            android:id="@+id/custom_client_button"
+            style="@style/LauncherMenuButton.Universal"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="4dp"
+            android:gravity="center_vertical|start"
+            android:paddingStart="16dp"
+            android:paddingEnd="12dp"
+            android:drawableStart="@drawable/plt_custom_client_icon"
+            android:drawablePadding="12dp"
+            android:text="Custom Client"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFFFF"
+            android:textSize="14sp"
+            android:maxLines="1"
+            android:ellipsize="end" />
 """
-        # Insert before the inner ConstraintLayout closes inside the ScrollView.
-        # Insert immediately after Open Game Directory, inside the same scrollable ConstraintLayout.
-        open_button = xml.find('android:id="@+id/open_files_button"')
-        if open_button < 0:
-            raise SystemExit("Could not find Open Game Directory in " + layout_name)
-        tag_end = xml.find("/>", open_button)
-        if tag_end < 0:
-            raise SystemExit("Could not find the end of Open Game Directory in " + layout_name)
-        xml = xml[:tag_end + 2] + buttons + xml[tag_end + 2:]
+    # New PLT-JAVA layout: append as a sibling after the second horizontal row
+    # inside the vertical shortcut column.
+    rows_marker = 'android:id="@+id/plt_menu_rows"'
+    rows_pos = xml.find(rows_marker)
+    if rows_pos >= 0:
+        rows_open = xml.rfind("<LinearLayout", 0, rows_pos)
+        if rows_open < 0: raise SystemExit("Could not find PLT-JAVA menu rows container in " + layout_name)
+        files_pos = xml.find('android:id="@+id/open_files_button"', rows_pos)
+        if files_pos < 0: raise SystemExit("Could not find Game Files button in " + layout_name)
+        files_end = xml.find("/>", files_pos)
+        row_close = xml.find("</LinearLayout>", files_end)
+        if files_end < 0 or row_close < 0:
+            raise SystemExit("Could not locate the end of the Game Files row in " + layout_name)
+        insert_at = row_close + len("</LinearLayout>")
+        xml = xml[:insert_at] + custom + xml[insert_at:]
     else:
-        # Normalize labels and icon if the IDs already exist.
-        xml = xml.replace('android:text="Import client version folder"', 'android:text="Custom Client"')
-        xml = xml.replace('android:drawableStart="@drawable/ic_folder"\n                android:text="Custom Client"', 'android:drawableStart="@drawable/plt_custom_client_icon"\n                android:text="Custom Client"')
+        # Upstream fallback: the original layout is a ConstraintLayout inside a
+        # ScrollView, so place the full-width button after Open Game Directory.
+        open_pos = xml.find('android:id="@+id/open_files_button"')
+        if open_pos < 0: raise SystemExit("Could not find Open Game Directory in " + layout_name)
+        tag_end = xml.find("/>", open_pos)
+        if tag_end < 0: raise SystemExit("Could not find the end of Open Game Directory in " + layout_name)
+        custom = custom.replace('android:layout_marginStart="4dp"', 'app:layout_constraintTop_toBottomOf="@id/open_files_button"')
+        custom = custom.replace('            android:layout_marginEnd="4dp"\\n', '')
+        xml = xml[:tag_end + 2] + custom + xml[tag_end + 2:]
     layout.write_text(xml)
 
 # Pixel-art isometric box icon, white strokes and small pixel blocks.
