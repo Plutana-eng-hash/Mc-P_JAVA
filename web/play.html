@@ -45,6 +45,13 @@ document.getElementById('debugToggle').addEventListener('click',()=>{const open=
 document.getElementById('clearDebug').addEventListener('click',()=>{debugLines=[];debugOutput.textContent='Debug log cleared.';});
 document.getElementById('copyDebug').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(debugLines.join('\\n'));debugLog('Debug log copied.')}catch{debugLog('Clipboard copy failed.')}});
 debugLog('Play page loaded.');
+window.addEventListener('message',event=>{
+ if(event.origin!==location.origin||!event.data||event.data.type!=='plt-minecraft-runtime-error')return;
+ const d=event.data;
+ const detail=[d.name||'Error',d.message||'No exception message was supplied.',d.cause?'Cause: '+d.cause:'',d.stack||'No stack trace was supplied.'].filter(Boolean).join('\\n');
+ debugLog('Runtime exception received from iframe: '+(d.name||'Error')+': '+(d.message||'No message'));
+ showError('Minecraft launch failed — runtime exception',detail);
+});
 function showError(source,detail){const msg=(detail instanceof Error?(detail.stack||detail.message):typeof detail==='string'?detail:(()=>{try{return JSON.stringify(detail,null,2)}catch{return String(detail)}})());const line='['+new Date().toLocaleString()+'] '+source+'\n'+msg;errorLines.push(line);errorText.textContent=errorLines.join('\n\n'+'─'.repeat(48)+'\n\n');modal.classList.add('show');status.textContent=errorLines.length+' error'+(errorLines.length===1?'':'s')+' captured';}
 window.addEventListener('error',e=>showError('Page error',e.error||((e.message||'Unknown error')+'\n'+(e.filename||'')+':'+(e.lineno||''))),true);
 window.addEventListener('unhandledrejection',e=>showError('Unhandled promise rejection',e.reason));
