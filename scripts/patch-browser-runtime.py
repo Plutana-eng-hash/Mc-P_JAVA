@@ -93,6 +93,32 @@ source = source.replace(catch_old, catch_new, 1)
 # ample free space. Keep each queued write small and include the target path in errors.
 minecraft_path = Path("runtime/frontend/src/minecraft.ts")
 minecraft_source = minecraft_path.read_text()
+
+# In production, try ordinary CORS-enabled HTTPS downloads before Wisp.
+# Mojang/Prism/Minecraft CDN endpoints support browser downloads; routing every
+# large JAR through the public Wisp socket can fail with an opaque "Failed to fetch".
+# Keep Wisp as a fallback for hosts or browser contexts that reject direct fetch.
+old_transport = "\treturn await client.fetch(target, init);"
+new_transport = """\tlet directResponse: Response | undefined;
+\tlet directFailure: unknown;
+\tif (!useWisp) {
+\t\ttry {
+\t\t\tdirectResponse = await fetch(target, init);
+\t\t\tif (directResponse.ok) return directResponse;
+\t\t\tconsole.warn("[minecraft] Direct fetch returned HTTP " + directResponse.status + " for " + target.href + "; trying Wisp.");
+\t\t} catch (error) {
+\t\t\tdirectFailure = error;
+\t\t\tconsole.warn("[minecraft] Direct fetch failed for " + target.href + "; trying Wisp.", error);
+\t\t}
+\t}
+\ttry {
+\t\treturn await client.fetch(target, init);
+\t} catch (proxyError) {
+\t\tif (directResponse !== undefined) return directResponse;
+\t\tconst directMessage = directFailure instanceof Error ? directFailure.message : String(directFailure ?? "not attempted");
+\t\tconst proxyMessage = proxyError instanceof Error ? proxyError.message : String(proxyError);
+\t\tthrow new Error("Download transport failed for '" + target.href + "'. Direct fetch: " + directMessage + "; Wisp: " + proxyMessage, { cause: proxyError });
+\t}
 old_write = """\tconst writable = await fileHandle.createWritable();
 \ttry {
 \t\tawait writable.write(content);
@@ -122,6 +148,10 @@ new_write = """\tconst writable = await fileHandle.createWritable();
 \t\tthrow new Error(`OPFS write failed for '${path}' (${content instanceof ArrayBuffer ? content.byteLength : ArrayBuffer.isView(content) ? content.byteLength : "unknown"} bytes): ${detail}`, { cause: error });
 \t}
 """
+if old_transport not in minecraft_source:
+    raise SystemExit("Could not locate upstream download transport for direct-fetch fallback.")
+minecraft_source = minecraft_source.replace(old_transport, new_transport, 1)
+
 if old_write not in minecraft_source:
     raise SystemExit("Could not locate OPFS write function in upstream minecraft.ts.")
 minecraft_path.write_text(minecraft_source.replace(old_write, new_write, 1))
