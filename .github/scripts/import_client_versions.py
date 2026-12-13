@@ -5,6 +5,19 @@ root = Path("runtime-source/app_pojavlauncher/src/main")
 java = root / "java/net/kdt/pojavlaunch/fragments/MainMenuFragment.java"
 source = java.read_text()
 
+# Persist an explicit marker so deletion can never target a downloaded version.
+profile_model = root / "java/net/kdt/pojavlaunch/value/launcherprofiles/MinecraftProfile.java"
+model_source = profile_model.read_text()
+if "public boolean pltCustomClient;" not in model_source:
+    if "public String type;" not in model_source:
+        raise SystemExit("Could not locate MinecraftProfile type field")
+    model_source = model_source.replace(
+        "public String type;",
+        "public String type;\n\tpublic boolean pltCustomClient;",
+        1
+    )
+    profile_model.write_text(model_source)
+
 # Add imports only when absent.
 imports = [
     "import android.content.Intent;",
@@ -151,7 +164,7 @@ method_code = r"""
             for (String existingKey : LauncherProfiles.mainProfileJson.profiles.keySet()) {
                 net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile existing =
                         LauncherProfiles.mainProfileJson.profiles.get(existingKey);
-                if (existing != null && "plt_custom_client".equals(existing.type)
+                if (existing != null && existing.pltCustomClient
                         && targetId.equals(existing.lastVersionId)) {
                     profile = existing;
                     profileKey = existingKey;
@@ -164,7 +177,7 @@ method_code = r"""
                 LauncherProfiles.mainProfileJson.profiles.put(profileKey, profile);
             }
             profile.name = folderName;
-            profile.type = "plt_custom_client";
+            profile.pltCustomClient = true;
             profile.lastVersionId = targetId;
             LauncherProfiles.write();
             LauncherPreferences.DEFAULT_PREF.edit()
@@ -234,7 +247,7 @@ method_code = r"""
                 LauncherPreferences.PREF_KEY_CURRENT_PROFILE, "");
         net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile profile =
                 LauncherProfiles.mainProfileJson.profiles.get(key);
-        if (profile == null || !"plt_custom_client".equals(profile.type)) {
+        if (profile == null || !profile.pltCustomClient) {
             new androidx.appcompat.app.AlertDialog.Builder(requireContext())
                     .setTitle("No custom client selected")
                     .setMessage("Select an imported Custom Client first. Downloaded Minecraft versions cannot be deleted here.")
