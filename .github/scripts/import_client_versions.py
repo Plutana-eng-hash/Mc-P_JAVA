@@ -321,12 +321,12 @@ old = """        String versionName = minecraftProfile.lastVersionId;
 
         if (MinecraftProfile.LATEST_RELEASE.equalsIgnoreCase(versionName))"""
 new = """        String versionName = minecraftProfile.lastVersionId;
-        if ("plt_custom_client".equals(minecraftProfile.type)) versionName = null;
+        if (minecraftProfile.pltCustomClient) versionName = null;
 
         if (versionName != null && MinecraftProfile.LATEST_RELEASE.equalsIgnoreCase(versionName))"""
 if old in a:
     a = a.replace(old, new, 1)
-elif 'if ("plt_custom_client".equals(minecraftProfile.type)) versionName = null;' not in a:
+elif "if (minecraftProfile.pltCustomClient) versionName = null;" not in a:
     raise SystemExit("Could not locate ProfileAdapter version label logic")
 adapter.write_text(a)
 
