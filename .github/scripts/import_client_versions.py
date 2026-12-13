@@ -159,7 +159,7 @@ for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launch
     xml = layout.read_text()
     if "import_version_folder_button" in xml:
         continue
-    anchor = "\t\t</androidx.constraintlayout.widget.ConstraintLayout>"
+    anchor = "</androidx.constraintlayout.widget.ConstraintLayout>"
     button = """
             <com.kdt.mcgui.LauncherMenuButton
                 android:id="@+id/import_version_folder_button"
