@@ -88,6 +88,44 @@ if catch_old not in source:
     raise SystemExit("Could not locate Runner error handler.")
 source = source.replace(catch_old, catch_new, 1)
 
+# Make large OPFS writes incremental. A single large write can exceed transient
+# browser filesystem staging limits even when navigator.storage.estimate reports
+# ample free space. Keep each queued write small and include the target path in errors.
+minecraft_path = repo / "frontend/src/minecraft.ts"
+minecraft_source = minecraft_path.read_text()
+old_write = """\tconst writable = await fileHandle.createWritable();
+\ttry {
+\t\tawait writable.write(content);
+\t\tawait writable.close();
+\t} catch (error) {
+\t\tawait writable.abort().catch(() => {});
+\t\tthrow error;
+\t}
+"""
+new_write = """\tconst writable = await fileHandle.createWritable();
+\ttry {
+\t\tif (content instanceof ArrayBuffer || ArrayBuffer.isView(content)) {
+\t\t\tconst bytes = content instanceof ArrayBuffer
+\t\t\t\t? new Uint8Array(content)
+\t\t\t\t: new Uint8Array(content.buffer, content.byteOffset, content.byteLength);
+\t\t\tconst chunkSize = 1024 * 1024;
+\t\t\tfor (let offset = 0; offset < bytes.byteLength; offset += chunkSize) {
+\t\t\t\tawait writable.write(bytes.subarray(offset, Math.min(offset + chunkSize, bytes.byteLength)));
+\t\t\t}
+\t\t} else {
+\t\t\tawait writable.write(content);
+\t\t}
+\t\tawait writable.close();
+\t} catch (error) {
+\t\tawait writable.abort().catch(() => {});
+\t\tconst detail = error instanceof Error ? error.message : String(error);
+\t\tthrow new Error(\`OPFS write failed for '${path}' (${content instanceof ArrayBuffer ? content.byteLength : ArrayBuffer.isView(content) ? content.byteLength : "unknown"} bytes): ${detail}\`, { cause: error });
+\t}
+"""
+if old_write not in minecraft_source:
+    raise SystemExit("Could not locate OPFS write function in upstream minecraft.ts.")
+minecraft_path.write_text(minecraft_source.replace(old_write, new_write, 1))
+
 # Keep the original launcher implementation type-checked but never mount it.
 source = source.replace('\\n\\treturn (\\n\\t\\t<Runner', '\\n\\tvoid play;\\n\\tvoid Launcher;\\n\\treturn (\\n\\t\\t<Runner')
 
