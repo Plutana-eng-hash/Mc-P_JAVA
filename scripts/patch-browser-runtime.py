@@ -91,7 +91,7 @@ source = source.replace(catch_old, catch_new, 1)
 # Make large OPFS writes incremental. A single large write can exceed transient
 # browser filesystem staging limits even when navigator.storage.estimate reports
 # ample free space. Keep each queued write small and include the target path in errors.
-minecraft_path = repo / "frontend/src/minecraft.ts"
+minecraft_path = Path("runtime/frontend/src/minecraft.ts")
 minecraft_source = minecraft_path.read_text()
 old_write = """\tconst writable = await fileHandle.createWritable();
 \ttry {
