@@ -51,7 +51,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
 
       - uses: pnpm/action-setup@v4
         with:
@@ -109,11 +109,24 @@ jobs:
           # Vite/esbuild performs the actual TSX compilation without that
           # unrelated declaration-only check.
           make build AOT=false OPT=false
-          # The bundled IKVM JDK image currently contains an invalid tzdb.dat.
-          # Replace it with the valid timezone database shipped with the installed JDK.
-          test -s "$JAVA_HOME/lib/tzdb.dat"
-          test -d frontend/public/image/lib
-          cp "$JAVA_HOME/lib/tzdb.dat" frontend/public/image/lib/tzdb.dat
+          # The browser image is JDK 25 (see IkvmWasm.cs). Use a matching JDK 25
+          # timezone database; copying JDK 21 data into this image produces
+          # StreamCorruptedException: File format not recognised at JVM startup.
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("$JAVA_HOME/lib/tzdb.dat")
+          target = Path("frontend/public/image/lib/tzdb.dat")
+          data = source.read_bytes()
+          expected = b"\\x01\\x00\\x04TZDB"
+          if not data.startswith(expected):
+              raise SystemExit(f"JDK 25 tzdb.dat has an unexpected header: {data[:12].hex(' ')}")
+          target.parent.mkdir(parents=True, exist_ok=True)
+          target.write_bytes(data)
+          copied = target.read_bytes()
+          if copied != data:
+              raise SystemExit("tzdb.dat copy verification failed")
+          print(f"Verified JDK 25 TZDB database: {len(copied)} bytes; header={copied[:7].hex(' ')}")
+          PY
           test -s frontend/public/image/lib/tzdb.dat
           cd frontend
           pnpm exec vite build
