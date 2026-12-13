@@ -307,7 +307,7 @@ method_code = r"""
     }
 
 """
-if "confirmDeleteCustomClient()" not in source:
+if "private void confirmDeleteCustomClient()" not in source:
     if method_anchor not in source: raise SystemExit("Could not find MainMenuFragment method insertion point")
     source = source.replace(method_anchor, method_code + method_anchor, 1)
 java.write_text(source)
