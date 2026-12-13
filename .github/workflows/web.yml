@@ -147,12 +147,12 @@ jobs:
           Minecraft version default: 1.16.5
           Fabric Loader default: 0.19.5
           Runtime: r58Playz/ikvmcraft
-          Upstream revision: 62b4a29c483a2a4e80d85e689edf868958e5625c
+          Upstream revision: e0021b4c5b4d7579649e033b6e00bb9a8125339d
           This Plt-JAVA build launches Minecraft 1.16.5 with a local offline profile; Microsoft sign-in is disabled.
           EOF
           cat > runtime/frontend/dist/UPSTREAM-SOURCE.txt <<'EOF'
           Source: https://github.com/r58Playz/ikvmcraft
-          Revision: 62b4a29c483a2a4e80d85e689edf868958e5625c
+          Revision: e0021b4c5b4d7579649e033b6e00bb9a8125339d
           License: GNU AGPL v3. The upstream license is included as IKVMCRAFT-LICENSE.txt.
           EOF
           # Publish the complete static web app. The game itself is downloaded by
