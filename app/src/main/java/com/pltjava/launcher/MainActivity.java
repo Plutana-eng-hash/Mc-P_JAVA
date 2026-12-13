@@ -3,6 +3,10 @@ package com.pltjava.launcher;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import android.database.Cursor;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
@@ -27,6 +31,7 @@ public class MainActivity extends Activity {
     private ProgressBar progress;
     private int memoryMb = 2048;
     private String filter = "release";
+    private static final int REQUEST_IMPORT_FOLDER = 4107;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -65,7 +70,7 @@ public class MainActivity extends Activity {
 
         TextView verTitle = text("GAME VERSION",12,Color.LTGRAY); root.addView(verTitle);
         LinearLayout filters = new LinearLayout(this); filters.setOrientation(LinearLayout.HORIZONTAL);
-        for (String f : new String[]{"release","snapshot","old_beta","old_alpha","gist"}) {
+        for (String f : new String[]{"release","snapshot","old_beta","old_alpha","gist","imported"}) {
             Button b = button(f.replace("_"," ").toUpperCase(Locale.ROOT));
             b.setOnClickListener(v -> { filter=f; updateVersions(); });
             filters.addView(b,new LinearLayout.LayoutParams(0,dp(42),1));
@@ -77,6 +82,8 @@ public class MainActivity extends Activity {
 
         Button download = button("DOWNLOAD CLIENT JAR");
         download.setOnClickListener(v -> downloadSelected()); root.addView(download);
+        Button importFolder = button("IMPORT CLIENT FOLDER (.JAR + .JSON)");
+        importFolder.setOnClickListener(v -> chooseImportFolder()); root.addView(importFolder);
         progress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100); progress.setVisibility(View.GONE); root.addView(progress,new LinearLayout.LayoutParams(-1,dp(8)));
         status = text("Loading official version list…",13,Color.LTGRAY); root.addView(status);
@@ -144,6 +151,7 @@ public class MainActivity extends Activity {
             try {
                 JSONObject manifest=new JSONObject(get(MANIFEST)); JSONArray list=manifest.getJSONArray("versions");
                 versions.clear(); for(int i=0;i<list.length();i++) versions.add(list.getJSONObject(i));
+                addImportedVersions();
                 int added=0;
                 String md=get(GIST);
                 for(String line:md.split("\\r?\\n")) {
@@ -162,6 +170,107 @@ public class MainActivity extends Activity {
         });
     }
     private JSONObject findVersion(String id) { for(JSONObject v:versions) if(id.equals(v.optString("id"))) return v; return null; }
+
+    private void addImportedVersions() {
+        File root=new File(getExternalFilesDir(null),"versions");
+        File[] dirs=root.listFiles();
+        if(dirs==null) return;
+        for(File dir:dirs) {
+            if(new File(dir,"client.jar").isFile() && new File(dir,"version.json").isFile()) {
+                try {
+                    JSONObject item=new JSONObject(); item.put("id",dir.getName());
+                    item.put("type","imported"); item.put("imported",true);
+                    if(findVersion(dir.getName())==null) versions.add(item);
+                } catch(Exception ignored) {}
+            }
+        }
+    }
+
+    private void chooseImportFolder() {
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent,REQUEST_IMPORT_FOLDER);
+    }
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode!=REQUEST_IMPORT_FOLDER || resultCode!=RESULT_OK || data==null || data.getData()==null) return;
+        Uri tree=data.getData();
+        try { getContentResolver().takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+        catch(Exception ignored) {}
+        progress.setVisibility(View.VISIBLE); progress.setProgress(0);
+        say("Importing selected client folder…");
+        io.execute(() -> importClientFolder(tree));
+    }
+
+    private void importClientFolder(Uri tree) {
+        try {
+            String documentId=DocumentsContract.getTreeDocumentId(tree);
+            Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,documentId);
+            String jarId=null,jsonId=null,jarName=null,jsonName=null;
+            try(Cursor cursor=getContentResolver().query(children,
+                    new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME},
+                    null,null,null)) {
+                if(cursor==null) throw new IOException("Could not read the selected folder.");
+                while(cursor.moveToNext()) {
+                    String name=cursor.getString(1);
+                    if(name==null) continue;
+                    String lower=name.toLowerCase(Locale.ROOT);
+                    if(lower.endsWith(".jar") && jarId==null) { jarId=cursor.getString(0); jarName=name; }
+                    if(lower.endsWith(".json") && jsonId==null) { jsonId=cursor.getString(0); jsonName=name; }
+                }
+            }
+            if(jarId==null || jsonId==null)
+                throw new IOException("The selected folder must contain both a .jar client file and a .json version file.");
+            Uri jarUri=DocumentsContract.buildDocumentUriUsingTree(tree,jarId);
+            Uri jsonUri=DocumentsContract.buildDocumentUriUsingTree(tree,jsonId);
+            JSONObject metadata;
+            try(InputStream in=getContentResolver().openInputStream(jsonUri)) {
+                if(in==null) throw new IOException("Could not open the version JSON.");
+                ByteArrayOutputStream out=new ByteArrayOutputStream(); byte[] buf=new byte[8192]; int n;
+                while((n=in.read(buf))!=-1) out.write(buf,0,n);
+                metadata=new JSONObject(out.toString("UTF-8"));
+            }
+            String id=metadata.optString("id","");
+            if(id.isEmpty()) id=metadata.optString("inheritsFrom","");
+            if(id.isEmpty()) id=jarName.replaceAll("(?i)\\.jar$","");
+            id=id.replaceAll("[^A-Za-z0-9._-]","_");
+            if(id.isEmpty()) id="imported-client";
+            File dir=new File(getExternalFilesDir(null),"versions/"+id);
+            if(!dir.exists()&&!dir.mkdirs()) throw new IOException("Could not create the imported version directory.");
+            copyUriToFile(jarUri,new File(dir,"client.jar"));
+            copyUriToFile(jsonUri,new File(dir,"version.json"));
+            final String importedId=id;
+            runOnUiThread(() -> {
+                progress.setProgress(100); progress.setVisibility(View.GONE);
+                addImportedVersions(); filter="imported"; updateVersions(); refreshInstalled();
+                say("Imported "+importedId+" successfully ("+jarName+" + "+jsonName+").");
+                new AlertDialog.Builder(this).setTitle("Client imported")
+                    .setMessage(importedId+" was added to the IMPORTED version list. Both files are saved in Plt-JAVA's private version storage.")
+                    .setPositiveButton("OK",null).show();
+            });
+        } catch(Exception e) {
+            runOnUiThread(() -> {
+                progress.setVisibility(View.GONE);
+                say("Import failed: "+e.getMessage());
+                new AlertDialog.Builder(this).setTitle("Import failed")
+                    .setMessage(e.getMessage()==null?"Unknown import error":e.getMessage())
+                    .setPositiveButton("OK",null).show();
+            });
+        }
+    }
+
+    private void copyUriToFile(Uri source,File target) throws Exception {
+        File temp=new File(target.getParentFile(),target.getName()+".part");
+        try(InputStream in=getContentResolver().openInputStream(source);
+            FileOutputStream out=new FileOutputStream(temp)) {
+            if(in==null) throw new IOException("Could not open selected file.");
+            byte[] buf=new byte[32768]; int n;
+            while((n=in.read(buf))!=-1) out.write(buf,0,n);
+        }
+        if(target.exists()&&!target.delete()) throw new IOException("Could not replace "+target.getName());
+        if(!temp.renameTo(target)) throw new IOException("Could not save "+target.getName());
+    }
     private void updateVersions() {
         ArrayList<String> labels=new ArrayList<>();
         for(JSONObject v:versions) if(filter.equals(v.optString("type"))) labels.add(v.optString("id"));
@@ -220,7 +329,7 @@ public class MainActivity extends Activity {
     private void refreshInstalled() {
         File dir=new File(getExternalFilesDir(null),"versions"); StringBuilder b=new StringBuilder("INSTALLED CLIENTS\n");
         File[] dirs=dir.listFiles(); int count=0;
-        if(dirs!=null) for(File d:dirs) { File jar=new File(d,"client.jar"); if(jar.isFile()) { b.append("• ").append(d.getName()).append("\n"); count++; } }
+        if(dirs!=null) for(File d:dirs) { File jar=new File(d,"client.jar"); if(jar.isFile()) { b.append("• ").append(d.getName()); if(new File(d,"version.json").isFile()) b.append("  [JAR + JSON]"); b.append("\n"); count++; } }
         if(count==0) b.append("None yet"); installed.setText(b.toString());
     }
     private void openRuntime() {
