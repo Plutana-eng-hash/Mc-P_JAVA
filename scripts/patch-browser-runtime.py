@@ -42,6 +42,18 @@ for lazy_flag in ("IKVM_LAZY_CLASS_LOADING", "IKVM_LAZY_INPLACE", "IKVM_LAZY_SIG
     if old_flag not in dotnet_source:
         raise SystemExit(f"Could not locate {lazy_flag} runtime setting.")
     dotnet_source = dotnet_source.replace(old_flag, new_flag, 1)
+# Fabric TinyRemapper launches parallel Java worker threads. IKVM's dynamic type
+# relinker is not safe when multiple workers define ASM classes concurrently;
+# the observed RelinkDrainRefusal comes from pool-1-thread-4. Restrict the JVM's
+# reported processor count to one so TinyRemapper serializes class transformation.
+old_cpu = '.withEnvironmentVariable("DOTNET_PROCESSOR_COUNT", String(Math.min(navigator.hardwareConcurrency || 4, 4)))'
+new_cpu = '.withEnvironmentVariable("DOTNET_PROCESSOR_COUNT", "1")'
+if old_cpu not in dotnet_source:
+    raise SystemExit("Could not locate runtime processor-count setting.")
+dotnet_source = dotnet_source.replace(old_cpu, new_cpu, 1)
+dotnet_source = dotnet_source.replace('console.debug("PreInit...");', 'console.info("[ikvm] DOTNET_PROCESSOR_COUNT=1; Fabric remapping is serialized to avoid concurrent ASM class relinking.");\\n\\tconsole.debug("PreInit...");', 1)
+dotnet_index.write_text(dotnet_source)
+
 dotnet_index.write_text(dotnet_source)
 # Inspect the exact file FetchFS exposes to the JVM before Java initializes TZDB.
 # The published static asset is verified separately in the workflow; this probe tells us
