@@ -505,9 +505,9 @@ for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launch
     if not layout_file.exists(): continue
     tree = ET.parse(layout_file)
     screen = tree.getroot()
-    scroll = screen.find("ScrollView")
-    if scroll is None: raise SystemExit("Launcher options ScrollView missing in " + layout_name)
-    old = next((c for c in list(scroll) if c.tag.endswith("ConstraintLayout")), None)
+    scroll = next((e for e in screen.iter() if "scrollview" in e.tag.lower()), None)
+    if scroll is None: raise SystemExit("Launcher options scroll container missing in " + layout_name)
+    old = next((c for c in scroll.iter() if c is not scroll and c.tag.endswith("ConstraintLayout")), None)
     if old is None: raise SystemExit("Launcher options container missing in " + layout_name)
     found = {}
     for view in old.iter():
