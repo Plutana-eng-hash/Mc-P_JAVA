@@ -505,10 +505,30 @@ for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launch
     if not layout_file.exists(): continue
     tree = ET.parse(layout_file)
     screen = tree.getroot()
-    scroll = next((e for e in screen.iter() if "scrollview" in e.tag.lower()), None)
-    if scroll is None: raise SystemExit("Launcher options scroll container missing in " + layout_name)
-    old = next((c for c in scroll.iter() if c is not scroll and c.tag.endswith("ConstraintLayout")), None)
-    if old is None: raise SystemExit("Launcher options container missing in " + layout_name)
+    # Upstream layouts have used ScrollView, NestedScrollView, and wrapper
+    # containers across revisions. Locate the actual options container by its
+    # known button IDs instead of relying on a particular scroll-view tag.
+    scroll = next((e for e in screen.iter()
+                   if "scroll" in str(e.tag).lower()), None)
+    def contains_options(container):
+        ids = {v.get(A + "id", "").split("/", 1)[-1]
+               for v in container.iter()}
+        return "news_button" in ids and "open_files_button" in ids
+    old = None
+    if scroll is not None:
+        old = next((c for c in scroll.iter()
+                    if c is not scroll and contains_options(c)), None)
+    if old is None:
+        old = next((c for c in screen.iter()
+                    if c is not screen and contains_options(c)), None)
+    if old is None:
+        raise SystemExit("Launcher options container with news/open-files buttons missing in " + layout_name)
+    # If the options container is nested in a scroll view, rebuild inside it.
+    # Otherwise preserve the existing parent and replace only the options block.
+    parent_map = {child: parent for parent in screen.iter() for child in parent}
+    parent = parent_map.get(old)
+    if parent is None:
+        raise SystemExit("Launcher options container has no parent in " + layout_name)
     found = {}
     for view in old.iter():
         view_id = view.get(A + "id", "")
@@ -545,5 +565,5 @@ for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launch
         A+"text":"Custom Client"})
     custom.set("style", "@style/LauncherMenuButton.Universal")
     stack.append(custom)
-    scroll.remove(old); scroll.append(stack)
+    parent.remove(old); parent.append(stack)
     tree.write(layout_file, encoding="utf-8", xml_declaration=True)
