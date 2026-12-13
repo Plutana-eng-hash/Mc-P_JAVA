@@ -146,13 +146,26 @@ method_code = r"""
             }
 
             LauncherProfiles.load();
-            net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile profile =
-                    new net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile();
+            net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile profile = null;
+            String profileKey = null;
+            for (String existingKey : LauncherProfiles.mainProfileJson.profiles.keySet()) {
+                net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile existing =
+                        LauncherProfiles.mainProfileJson.profiles.get(existingKey);
+                if (existing != null && "plt_custom_client".equals(existing.type)
+                        && targetId.equals(existing.lastVersionId)) {
+                    profile = existing;
+                    profileKey = existingKey;
+                    break;
+                }
+            }
+            if (profile == null) {
+                profile = new net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile();
+                profileKey = LauncherProfiles.getFreeProfileKey();
+                LauncherProfiles.mainProfileJson.profiles.put(profileKey, profile);
+            }
             profile.name = folderName;
             profile.type = "plt_custom_client";
             profile.lastVersionId = targetId;
-            String profileKey = LauncherProfiles.getFreeProfileKey();
-            LauncherProfiles.mainProfileJson.profiles.put(profileKey, profile);
             LauncherProfiles.write();
             LauncherPreferences.DEFAULT_PREF.edit()
                     .putString(LauncherPreferences.PREF_KEY_CURRENT_PROFILE, profileKey).apply();
