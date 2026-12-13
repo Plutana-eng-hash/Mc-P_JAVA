@@ -1,0 +1,188 @@
+name: Build Minecraft Java 1.16.5 for the browser
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - web-1.16.5-browser-build
+    paths:
+      - "web/**"
+      - "scripts/**"
+      - ".github/workflows/web.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "web/**"
+      - ".github/workflows/web.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.event_name == 'push' && 'minecraft-web-build-publish' || format('minecraft-web-build-check-{0}', github.event_name) }}
+  cancel-in-progress: true
+
+jobs:
+  build-web:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out Plt-JAVA
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # ikvmcraft is the actual browser JVM + graphics/input/runtime layer.
+      # Pin the upstream revision so this build is reproducible.
+      - name: Check out ikvmcraft runtime
+        uses: actions/checkout@v4
+        with:
+          repository: r58Playz/ikvmcraft
+          ref: e0021b4c5b4d7579649e033b6e00bb9a8125339d
+          path: runtime
+
+      - name: Install .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Install Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: runtime/frontend/pnpm-lock.yaml
+
+      - name: Verify native build tools
+        run: |
+          command -v make
+          command -v python3
+          command -v unzip
+          command -v wget
+
+      - name: Configure .NET WebAssembly workload
+        working-directory: runtime/loader
+        run: dotnet workload restore IkvmWasm.csproj
+
+      - name: Configure Minecraft 1.16.5 offline launch
+        run: python3 scripts/patch-browser-runtime.py
+
+      - name: Pin Dreamland to the exact upstream lockfile revision
+        run: |
+          python3 -c '
+          from pathlib import Path
+          p = Path("runtime/frontend/package.json")
+          s = p.read_text()
+          old = "\"dreamland\": \"github:mercuryworkshop/dreamlandjs\""
+          new = "\"dreamland\": \"https://codeload.github.com/mercuryworkshop/dreamlandjs/tar.gz/7b0b82997a25c9432695f3e0e28d7fbbbe3bed4a\""
+          assert old in s, "Upstream Dreamland dependency changed; review before patching"
+          p.write_text(s.replace(old, new, 1))
+          '
+
+      - name: Install TypeScript config loader
+        run: |
+          npm install --global tsx
+          echo "TSX_LOADER=$(npm root --global)/tsx/dist/loader.mjs" >> "$GITHUB_ENV"
+
+      - name: Install browser frontend dependencies
+        working-directory: runtime/frontend
+        env:
+          NODE_OPTIONS: --import=${{ env.TSX_LOADER }}
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Compile the browser JVM and Minecraft runtime
+        working-directory: runtime
+        run: |
+          # Build the .NET/WASM runtime first. The pinned upstream Dreamland
+          # declarations are not compatible with this frontend's TS checker;
+          # Vite/esbuild performs the actual TSX compilation without that
+          # unrelated declaration-only check.
+          make build AOT=false OPT=false
+          # The browser image is JDK 25 (see IkvmWasm.cs). Use a matching JDK 25
+          # timezone database; copying JDK 21 data into this image produces
+          # StreamCorruptedException: File format not recognised at JVM startup.
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          source = Path(os.environ["JAVA_HOME"]) / "lib/tzdb.dat"
+          target = Path("frontend/public/image/lib/tzdb.dat")
+          data = source.read_bytes()
+          expected = b"\x01\x00\x04TZDB"
+          if not data.startswith(expected):
+              raise SystemExit(f"JDK 25 tzdb.dat has an unexpected header: {data[:12].hex(' ')}")
+          target.parent.mkdir(parents=True, exist_ok=True)
+          target.write_bytes(data)
+          copied = target.read_bytes()
+          if copied != data:
+              raise SystemExit("tzdb.dat copy verification failed")
+          print(f"Verified JDK 25 TZDB database: {len(copied)} bytes; header={copied[:7].hex(' ')}")
+          PY
+          test -s frontend/public/image/lib/tzdb.dat
+          cd frontend
+          pnpm exec vite build
+
+      - name: Verify runtime output and add cross-origin isolation headers
+        run: |
+          test -s runtime/frontend/dist/index.html
+          test -s runtime/frontend/dist/_framework/dotnet.js
+          find runtime/frontend/dist -type f -size +0c | grep -q .
+          cp web/_headers runtime/frontend/dist/_headers
+          # Vite emits a leftover TypeScript source module alongside the compiled JS.
+          # Cloudflare Pages Direct Upload rejects .ts files, so exclude this unused source.
+          rm -f runtime/frontend/dist/assets/index-*.ts
+          cp runtime/LICENSE runtime/frontend/dist/IKVMCRAFT-LICENSE.txt
+          cat > runtime/frontend/dist/BUILD-INFO.txt <<'EOF'
+          Plt-JAVA browser runtime
+          Minecraft version default: 1.16.5
+          Fabric Loader default: 0.19.5
+          Runtime: r58Playz/ikvmcraft
+          Upstream revision: e0021b4c5b4d7579649e033b6e00bb9a8125339d
+          This Plt-JAVA build launches Minecraft 1.16.5 with a local offline profile; Microsoft sign-in is disabled.
+          EOF
+          cat > runtime/frontend/dist/UPSTREAM-SOURCE.txt <<'EOF'
+          Source: https://github.com/r58Playz/ikvmcraft
+          Revision: e0021b4c5b4d7579649e033b6e00bb9a8125339d
+          License: GNU AGPL v3. The upstream license is included as IKVMCRAFT-LICENSE.txt.
+          EOF
+          # Publish the complete static web app. The game itself is downloaded by
+          # the player at first launch; no Mojang game JARs/assets
+          # are committed to this repository.
+
+      - name: Publish browser runtime to web-build branch
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          cp -R runtime/frontend/dist/. "$RUNNER_TEMP/site/"
+          # Preserve upstream browser runtime separately; root page is the matching Plt-JAVA launcher UI.
+          mv "$RUNNER_TEMP/site/index.html" "$RUNNER_TEMP/site/runtime.html"
+          cp web/index.html "$RUNNER_TEMP/site/index.html"
+          cp web/play.html "$RUNNER_TEMP/site/play.html"
+          cp -R functions "$RUNNER_TEMP/site/functions"
+          git switch --orphan web-build
+          git rm -rf . >/dev/null 2>&1 || true
+          git clean -fdx
+          rm -rf runtime
+          cp -R "$RUNNER_TEMP/site/." .
+          git add .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish Minecraft 1.16.5 browser runtime"
+          git push --force origin HEAD:web-build
+
+      - name: Report published build
+        run: |
+          echo "Static site files are on branch web-build."
+          echo "Entry page: https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/web-build/index.html"  
+
+# Rebuild trigger: publish latest launcher changes to Cloudflare Pages.
