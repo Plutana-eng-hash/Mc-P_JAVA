@@ -110,13 +110,29 @@ minecraft_source = minecraft_path.read_text()
 # large JAR through the public Wisp socket can fail with an opaque "Failed to fetch".
 # Keep Wisp as a fallback for hosts or browser contexts that reject direct fetch.
 old_transport = "\treturn await client.fetch(target, init);"
-new_transport = """\tlet directResponse: Response | undefined;
+new_transport = """\tlet siteProxyFailure = "not attempted";
+\tconst siteProxyUrl = new URL("/api/proxy", location.origin);
+\tsiteProxyUrl.searchParams.set("url", target.href);
+\ttry {
+\t\tconst response = await fetch(siteProxyUrl, init);
+\t\tif (response.ok) {
+\t\t\tconsole.info("[minecraft] Downloading through the site proxy: " + target.href);
+\t\t\treturn response;
+\t\t}
+\t\tconst body = await response.clone().text().catch(() => "");
+\t\t siteProxyFailure = "HTTP " + response.status + " " + response.statusText + (body ? ": " + body.slice(0, 300) : "");
+\t\tconsole.warn("[minecraft] Site proxy failed for " + target.href + ": " + siteProxyFailure);
+\t} catch (error) {
+\t\tsiteProxyFailure = error instanceof Error ? error.message : String(error);
+\t\tconsole.warn("[minecraft] Site proxy request failed for " + target.href, error);
+\t}
 \tlet directFailure: unknown;
 \tif (!useWisp) {
 \t\ttry {
-\t\t\tdirectResponse = await fetch(target, init);
-\t\t\tif (directResponse.ok) return directResponse;
-\t\t\tconsole.warn("[minecraft] Direct fetch returned HTTP " + directResponse.status + " for " + target.href + "; trying Wisp.");
+\t\t\tconst response = await fetch(target, init);
+\t\t\tif (response.ok) return response;
+\t\t\tconsole.warn("[minecraft] Direct fetch returned HTTP " + response.status + " for " + target.href + "; trying Wisp.");
+\t\t\tdirectFailure = new Error("HTTP " + response.status + " " + response.statusText);
 \t\t} catch (error) {
 \t\t\tdirectFailure = error;
 \t\t\tconsole.warn("[minecraft] Direct fetch failed for " + target.href + "; trying Wisp.", error);
@@ -124,11 +140,10 @@ new_transport = """\tlet directResponse: Response | undefined;
 \t}
 \ttry {
 \t\treturn await client.fetch(target, init);
-\t} catch (proxyError) {
-\t\tif (directResponse !== undefined) return directResponse;
+\t} catch (wispError) {
 \t\tconst directMessage = directFailure instanceof Error ? directFailure.message : String(directFailure ?? "not attempted");
-\t\tconst proxyMessage = proxyError instanceof Error ? proxyError.message : String(proxyError);
-\t\tthrow new Error("Download transport failed for '" + target.href + "'. Direct fetch: " + directMessage + "; Wisp: " + proxyMessage, { cause: proxyError });
+\t\tconst wispMessage = wispError instanceof Error ? wispError.message : String(wispError);
+\t\tthrow new Error("All download transports failed for '" + target.href + "'. Site proxy: " + siteProxyFailure + "; direct fetch: " + directMessage + "; Wisp: " + wispMessage, { cause: wispError });
 \t}"""
 old_write = """\tconst writable = await fileHandle.createWritable();
 \ttry {
