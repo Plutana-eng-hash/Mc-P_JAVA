@@ -51,7 +51,7 @@ new_cpu = '.withEnvironmentVariable("DOTNET_PROCESSOR_COUNT", "1")'
 if old_cpu not in dotnet_source:
     raise SystemExit("Could not locate runtime processor-count setting.")
 dotnet_source = dotnet_source.replace(old_cpu, new_cpu, 1)
-dotnet_source = dotnet_source.replace('console.debug("PreInit...");', 'console.info("[ikvm] DOTNET_PROCESSOR_COUNT=1; Fabric remapping is serialized to avoid concurrent ASM class relinking.");\\n\\tconsole.debug("PreInit...");', 1)
+dotnet_source = dotnet_source.replace('console.debug("PreInit...");', 'console.info("[ikvm] DOTNET_PROCESSOR_COUNT=1; Fabric remapping is serialized to avoid concurrent ASM class relinking.");\n\tconsole.debug("PreInit...");', 1)
 dotnet_index.write_text(dotnet_source)
 
 dotnet_index.write_text(dotnet_source)
