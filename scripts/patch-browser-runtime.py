@@ -118,7 +118,7 @@ new_transport = """\tlet directResponse: Response | undefined;
 \t\tconst directMessage = directFailure instanceof Error ? directFailure.message : String(directFailure ?? "not attempted");
 \t\tconst proxyMessage = proxyError instanceof Error ? proxyError.message : String(proxyError);
 \t\tthrow new Error("Download transport failed for '" + target.href + "'. Direct fetch: " + directMessage + "; Wisp: " + proxyMessage, { cause: proxyError });
-\t}
+\t}"""
 old_write = """\tconst writable = await fileHandle.createWritable();
 \ttry {
 \t\tawait writable.write(content);
