@@ -13,6 +13,25 @@ if old_fetchbase not in dotnet_source:
     raise SystemExit("Could not locate runtime FetchFS base URL.")
 dotnet_index.write_text(dotnet_source.replace(old_fetchbase, new_fetchbase, 1))
 
+# Honour the launcher's selected starting RAM. This is a Mono managed-heap cap,
+# not an instruction to allocate all physical device memory.
+old_gc = """\\t\\t.withEnvironmentVariable(
+\\t\\t\\t"MONO_GC_PARAMS",
+\\t\\t\\t"nursery-size=128m,tlab-size=64k,max-heap-size=3000m,default-allowance-ratio=2.0,major=marksweep-conc-par,minor=simple-par"
+\\t\\t)"""
+new_gc = """\\tconst requestedHeap = Number(new URLSearchParams(location.search).get("memory") || 2048);
+\\tconst heapMiB = Math.max(1024, Math.min(4096, Number.isFinite(requestedHeap) ? Math.round(requestedHeap / 256) * 256 : 2048));
+\\tconsole.info(\`[memory] Selected starting RAM: \${heapMiB} MiB (Mono managed heap cap)\`);
+\\tbuilder.withEnvironmentVariable(
+\\t\\t"MONO_GC_PARAMS",
+\\t\\t\`nursery-size=\${Math.min(128, Math.max(64, Math.floor(heapMiB / 16)))}m,tlab-size=64k,max-heap-size=\${heapMiB}m,default-allowance-ratio=2.0,major=marksweep-conc-par,minor=simple-par\`
+\\t)"""
+if old_gc not in dotnet_source:
+    raise SystemExit("Could not locate Mono heap configuration in upstream runtime.")
+dotnet_source = dotnet_source.replace(old_gc, new_gc, 1)
+dotnet_index.write_text(dotnet_source)
+
+
 # Inspect the exact file FetchFS exposes to the JVM before Java initializes TZDB.
 # The published static asset is verified separately in the workflow; this probe tells us
 # whether FetchFS mounted those same bytes at /ikvm/lib/tzdb.dat and which java.home Java uses.
