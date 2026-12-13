@@ -343,10 +343,20 @@ for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launch
                 app:layout_constraintTop_toBottomOf="@id/custom_client_button" />
 """
         # Insert before the inner ConstraintLayout closes inside the ScrollView.
-        scroll_end = xml.find("</ScrollView>")
-        close = xml.rfind("</androidx.constraintlayout.widget.ConstraintLayout>", 0, scroll_end)
-        if scroll_end < 0 or close < 0:
-            raise SystemExit("Could not find the end of the launcher options in " + layout_name)
+        # The overlay pass serializes these layouts; tolerate formatting/namespace differences.
+        inner_close = re.search(
+            r"</androidx\\.constraintlayout\\.widget\\.ConstraintLayout>\\s*</(?:[A-Za-z0-9_.]+:)?ScrollView>",
+            xml
+        )
+        if inner_close is None:
+            scroll_match = re.search(r"</(?:[A-Za-z0-9_.]+:)?ScrollView>", xml)
+            if scroll_match is None:
+                raise SystemExit("Could not find the launcher options ScrollView in " + layout_name)
+            close = xml.rfind("</androidx.constraintlayout.widget.ConstraintLayout>", 0, scroll_match.start())
+            if close < 0:
+                raise SystemExit("Could not find the end of the launcher options in " + layout_name)
+        else:
+            close = inner_close.start()
         xml = xml[:close] + buttons + xml[close:]
     else:
         # Normalize labels and icon if the IDs already exist.
