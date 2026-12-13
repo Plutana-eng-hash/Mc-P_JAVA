@@ -39,7 +39,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: r58Playz/ikvmcraft
-          ref: 62b4a29c483a2a4e80d85e689edf868958e5625c
+          ref: e0021b4c5b4d7579649e033b6e00bb9a8125339d
           path: runtime
 
       - name: Install .NET 11
