@@ -119,7 +119,7 @@ new_write = """\tconst writable = await fileHandle.createWritable();
 \t} catch (error) {
 \t\tawait writable.abort().catch(() => {});
 \t\tconst detail = error instanceof Error ? error.message : String(error);
-\t\tthrow new Error(\`OPFS write failed for '${path}' (${content instanceof ArrayBuffer ? content.byteLength : ArrayBuffer.isView(content) ? content.byteLength : "unknown"} bytes): ${detail}\`, { cause: error });
+\t\tthrow new Error(`OPFS write failed for '${path}' (${content instanceof ArrayBuffer ? content.byteLength : ArrayBuffer.isView(content) ? content.byteLength : "unknown"} bytes): ${detail}`, { cause: error });
 \t}
 """
 if old_write not in minecraft_source:
