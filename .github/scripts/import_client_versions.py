@@ -241,11 +241,12 @@ method_code = r"""
                     .setPositiveButton(android.R.string.ok, null).show();
             return;
         }
+        final net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile selectedProfile = profile;
         new androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                .setTitle("Delete " + profile.name + "?")
+                .setTitle("Delete " + selectedProfile.name + "?")
                 .setMessage("This removes the custom client's version folder and its launcher entry. This cannot be undone.")
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton("Delete", (dialog, which) -> deleteSelectedCustomClient(key, profile))
+                .setPositiveButton("Delete", (dialog, which) -> deleteSelectedCustomClient(key, selectedProfile))
                 .show();
     }
 
