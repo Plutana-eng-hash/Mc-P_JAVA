@@ -3173,6 +3173,7 @@ jobs:
           files: dist/Plt-JAVA.apk
 
       - name: Upload installable APK as a workflow artifact
+        continue-on-error: true # GitHub artifact quota can be exhausted; the APK is already published as a Release above.
         uses: actions/upload-artifact@v4
         with:
           name: Plt-JAVA-APK
