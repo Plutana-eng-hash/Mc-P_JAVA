@@ -48,7 +48,7 @@ listener_code = """
         });
         mDeleteCustomClientButton.setOnClickListener(v -> confirmDeleteCustomClient());
 """
-if "confirmDeleteCustomClient()" not in source:
+if "private void confirmDeleteCustomClient()" not in source:
     if listener_anchor not in source: raise SystemExit("Could not find profile editor listener")
     source = source.replace(listener_anchor, listener_anchor + listener_code, 1)
 
@@ -312,8 +312,6 @@ for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launch
     # Remove the previous importer button block if an older build script inserted it.
     xml = re.sub(r'\s*<com\.kdt\.mcgui\.LauncherMenuButton\s+android:id="@\+id/import_version_folder_button".*?/>', '', xml, flags=re.S)
     if "custom_client_button" not in xml:
-        marker = """        </androidx.constraintlayout.widget.ConstraintLayout>
-    </ScrollView>"""
         buttons = """
             <com.kdt.mcgui.LauncherMenuButton
                 android:id="@+id/custom_client_button"
@@ -331,12 +329,16 @@ for layout_name in ("layout/fragment_launcher.xml", "layout-land/fragment_launch
                 android:text="Delete Custom Client"
                 app:layout_constraintTop_toBottomOf="@id/custom_client_button" />
 """
-        if marker not in xml:
+        # Insert before the inner ConstraintLayout closes inside the ScrollView.
+        scroll_end = xml.find("</ScrollView>")
+        close = xml.rfind("</androidx.constraintlayout.widget.ConstraintLayout>", 0, scroll_end)
+        if scroll_end < 0 or close < 0:
             raise SystemExit("Could not find the end of the launcher options in " + layout_name)
-        xml = xml.replace(marker, buttons + marker, 1)
+        xml = xml[:close] + buttons + xml[close:]
     else:
-        # Normalize prior partial insertion to the final labels and positions.
-        xml = re.sub(r'android:text="[^"]*"', lambda m: m.group(0), xml)
+        # Normalize labels and icon if the IDs already exist.
+        xml = xml.replace('android:text="Import client version folder"', 'android:text="Custom Client"')
+        xml = xml.replace('android:drawableStart="@drawable/ic_folder"\n                android:text="Custom Client"', 'android:drawableStart="@drawable/plt_custom_client_icon"\n                android:text="Custom Client"')
     layout.write_text(xml)
 
 # Pixel-art isometric box icon, white strokes and small pixel blocks.
