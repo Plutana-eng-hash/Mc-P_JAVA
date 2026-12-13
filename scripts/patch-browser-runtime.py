@@ -32,6 +32,17 @@ if old_gc not in dotnet_source:
     raise SystemExit("Could not locate Mono heap configuration in upstream runtime.")
 dotnet_source = dotnet_source.replace(old_gc, new_gc, 1)
 dotnet_index.write_text(dotnet_source)
+
+# The lazy in-place relinker can deadlock while Fabric's ASM tree classes are
+# being emitted on the browser thread pool (RelinkDrainRefusal). Prefer eager
+# resolution for correctness until the upstream relinker is safe for this workload.
+for lazy_flag in ("IKVM_LAZY_CLASS_LOADING", "IKVM_LAZY_INPLACE", "IKVM_LAZY_SIG"):
+    old_flag = f'.withEnvironmentVariable("{lazy_flag}", "1")'
+    new_flag = f'.withEnvironmentVariable("{lazy_flag}", "0")'
+    if old_flag not in dotnet_source:
+        raise SystemExit(f"Could not locate {lazy_flag} runtime setting.")
+    dotnet_source = dotnet_source.replace(old_flag, new_flag, 1)
+dotnet_index.write_text(dotnet_source)
 # Inspect the exact file FetchFS exposes to the JVM before Java initializes TZDB.
 # The published static asset is verified separately in the workflow; this probe tells us
 # whether FetchFS mounted those same bytes at /ikvm/lib/tzdb.dat and which java.home Java uses.
