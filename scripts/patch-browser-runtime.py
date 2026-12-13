@@ -1,6 +1,18 @@
 from pathlib import Path
 import re
 
+# The site publishes the upstream index.html as /runtime.html. The upstream
+# code assumes its page URL is a directory, which makes FetchFS request
+# /runtime.html/image/... (an HTML page), not /image/... (the JDK files).
+# Mount the static image from the site origin root instead.
+dotnet_index = Path("runtime/frontend/src/dotnet/index.ts")
+dotnet_source = dotnet_index.read_text()
+old_fetchbase = "const fetchbase = location.origin + location.pathname;"
+new_fetchbase = "const fetchbase = location.origin;"
+if old_fetchbase not in dotnet_source:
+    raise SystemExit("Could not locate runtime FetchFS base URL.")
+dotnet_index.write_text(dotnet_source.replace(old_fetchbase, new_fetchbase, 1))
+
 path = Path("runtime/frontend/src/main.tsx")
 source = path.read_text()
 
