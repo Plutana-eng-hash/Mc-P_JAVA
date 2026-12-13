@@ -82,6 +82,17 @@ catch_new = """\t\t} catch (error) {
 \t\t\t} else {
 \t\t\t\tthis.loadError = message;
 \t\t\t}
+\t\t\ttry {
+\t\t\t\twindow.parent.postMessage({
+\t\t\t\t\ttype: "plt-minecraft-runtime-error",
+\t\t\t\t\tname: error instanceof Error ? error.name : "Error",
+\t\t\t\t\tmessage: this.loadError,
+\t\t\t\t\tstack: error instanceof Error ? error.stack : "",
+\t\t\t\t\tcause: error instanceof Error && error.cause instanceof Error ? error.cause.message : "",
+\t\t\t\t}, location.origin);
+\t\t\t} catch (reportError) {
+\t\t\t\tconsole.error("Could not forward Minecraft launch error to parent page", reportError);
+\t\t\t}
 \t\t\tthis.downloadProgress = null;
 """
 if catch_old not in source:
