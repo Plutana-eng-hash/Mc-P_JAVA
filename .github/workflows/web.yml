@@ -114,7 +114,8 @@ jobs:
           # StreamCorruptedException: File format not recognised at JVM startup.
           python3 - <<'PY'
           from pathlib import Path
-          source = Path("$JAVA_HOME/lib/tzdb.dat")
+          import os
+          source = Path(os.environ["JAVA_HOME"]) / "lib/tzdb.dat"
           target = Path("frontend/public/image/lib/tzdb.dat")
           data = source.read_bytes()
           expected = b"\\x01\\x00\\x04TZDB"
