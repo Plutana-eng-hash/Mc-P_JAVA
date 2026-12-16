@@ -65,24 +65,4 @@ if text.count(old) != 1:
     raise SystemExit("Expected SurfaceView creation anchor exactly once")
 source.write_text(text.replace(old, new, 1))
 
-activity = Path("runtime-source/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MainActivity.java")
-main = activity.read_text()
-old_bg = """        // Quest is forced to TextureView in MinecraftGLSurface.start().
-        // Do not leave the SurfaceView preference's transparent window background
-        // enabled for that TextureView path; it can produce a blank render panel.
-        String questModel = Build.MODEL == null ? "" : Build.MODEL.toLowerCase(java.util.Locale.ROOT);
-        String questManufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT);
-        boolean isMetaQuest = questModel.contains("quest") || questManufacturer.contains("oculus") || questManufacturer.contains("meta");
-        if (PREF_USE_ALTERNATE_SURFACE && !isMetaQuest) getWindow().setBackgroundDrawable(null);
-        else getWindow().setBackgroundDrawable(new ColorDrawable(Color.BLACK));"""
-new_bg = """        // Keep the activity window transparent behind Quest's native EGL surface.
-        String questModel = Build.MODEL == null ? "" : Build.MODEL.toLowerCase(java.util.Locale.ROOT);
-        String questManufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT);
-        boolean isMetaQuest = questModel.contains("quest") || questManufacturer.contains("oculus") || questManufacturer.contains("meta");
-        if (PREF_USE_ALTERNATE_SURFACE || isMetaQuest) getWindow().setBackgroundDrawable(null);
-        else getWindow().setBackgroundDrawable(new ColorDrawable(Color.BLACK));"""
-if main.count(old_bg) != 1:
-    raise SystemExit("Expected previous Quest window-background block exactly once")
-activity.write_text(main.replace(old_bg, new_bg, 1))
-
 print("Applied null-safe SDL callbacks and native SurfaceView EGL rendering for Quest")
