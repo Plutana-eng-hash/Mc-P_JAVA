@@ -221,6 +221,7 @@ activity.write_text(r'''package net.kdt.pojavlaunch
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import kotlinx.coroutines.launch
 import com.meta.spatial.core.Entity
 import com.meta.spatial.core.Pose
 import com.meta.spatial.core.SpatialFeature
@@ -244,10 +245,12 @@ class PltCabinVrActivity : AppSystemActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cabinRoot = Entity.create()
-        glXFManager.inflateGLXF(
-            Uri.parse("apk:///scenes/Composition.glxf"),
-            rootEntity = cabinRoot!!
-        )
+        activityScope.launch {
+            glXFManager.inflateGLXF(
+                Uri.parse("apk:///scenes/Composition.glxf"),
+                rootEntity = cabinRoot!!
+            )
+        }
     }
 
     override fun onSceneReady() {
