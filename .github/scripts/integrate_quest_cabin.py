@@ -310,7 +310,7 @@ if "xmlns:horizonos=" not in m:
 if "uses-horizonos-sdk" not in m:
     m = m.replace(
         "<application",
-        '<horizonos:uses-horizonos-sdk horizonos:minSdkVersion="69" horizonos:targetSdkVersion="69" />\\n    <uses-feature android:name="android.hardware.vr.headtracking" android:required="false" />\n    <application',
+        '<horizonos:uses-horizonos-sdk horizonos:minSdkVersion="69" horizonos:targetSdkVersion="69" />\n    <uses-feature android:name="android.hardware.vr.headtracking" android:required="false" />\n    <application',
         1
     )
 if "com.oculus.supportedDevices" not in m:
@@ -321,7 +321,7 @@ if "com.oculus.supportedDevices" not in m:
     )
     m = m.replace(
         "</application>",
-        '    <meta-data android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s" />\\n        <activity android:name=".PltCabinVrActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="landscape" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" android:configChanges="screenSize|screenLayout|orientation|keyboardHidden|keyboard|navigation|uiMode">\\n            <intent-filter>\\n                <action android:name="android.intent.action.MAIN" />\\n                <category android:name="com.oculus.intent.category.VR" />\\n                <category android:name="com.oculus.intent.category.DEFAULT" />\\n                <category android:name="com.oculus.intent.category.VR_HOME_LAUNCHER" />\\n            </intent-filter>\\n        </activity>\\n    </application>',
+        '    <meta-data android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s" />\n        <activity android:name=".PltCabinVrActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="landscape" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" android:configChanges="screenSize|screenLayout|orientation|keyboardHidden|keyboard|navigation|uiMode">\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN" />\n                <category android:name="com.oculus.intent.category.VR" />\n                <category android:name="com.oculus.intent.category.DEFAULT" />\n                <category android:name="com.oculus.intent.category.VR_HOME_LAUNCHER" />\n            </intent-filter>\n        </activity>\n    </application>',
         1
     )
 manifest.write_text(m)
