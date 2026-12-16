@@ -57,16 +57,15 @@ if text.count(old) != 1:
     raise SystemExit("Expected TextureView SDL surfaceDestroyed callback; source changed upstream")
 text = text.replace(old, new, 1)
 
-# SurfaceView is a separately composited Android layer. On Horizon OS spatial
-# panels this can appear as an opaque black layer above the game. Force the
-# TextureView path on Quest so the game is composed inside the app surface;
-# leave the existing renderer choice untouched on phones/tablets.
+# SurfaceView is a separately composited Android layer. Force TextureView on
+# Quest so Minecraft is composed inside the app's spatial panel.
 old = """        } catch (NullPointerException ignored){}
         if(useSurfaceView){"""
 new = """        } catch (NullPointerException ignored){}
         String questModel = Build.MODEL == null ? "" : Build.MODEL.toLowerCase(java.util.Locale.ROOT);
         String questManufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT);
-        if (questModel.contains("quest") || questManufacturer.contains("oculus") || questManufacturer.contains("meta")) {
+        boolean isMetaQuest = questModel.contains("quest") || questManufacturer.contains("oculus") || questManufacturer.contains("meta");
+        if (isMetaQuest) {
             useSurfaceView = false;
             Log.i(TAG, "Meta Quest detected; using TextureView for spatial-panel rendering");
         }
@@ -74,6 +73,26 @@ new = """        } catch (NullPointerException ignored){}
 if text.count(old) != 1:
     raise SystemExit("Expected renderer selection anchor; source changed upstream")
 text = text.replace(old, new, 1)
-
 source.write_text(text)
-print("Applied null-safe SDL lifecycle handling and Meta Quest TextureView rendering")
+
+# MainActivity previously chose its window background from the saved
+# SurfaceView preference, even though the Quest override above selects
+# TextureView. Keep the actual Quest TextureView path opaque and consistent.
+activity = Path("runtime-source/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MainActivity.java")
+main = activity.read_text()
+old_bg = """        // Enabling this on TextureView results in a broken white result
+        if(PREF_USE_ALTERNATE_SURFACE) getWindow().setBackgroundDrawable(null);
+        else getWindow().setBackgroundDrawable(new ColorDrawable(Color.BLACK));"""
+new_bg = """        // Quest is forced to TextureView in MinecraftGLSurface.start().
+        // Do not leave the SurfaceView preference's transparent window background
+        // enabled for that TextureView path; it can produce a blank render panel.
+        String questModel = Build.MODEL == null ? "" : Build.MODEL.toLowerCase(java.util.Locale.ROOT);
+        String questManufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT);
+        boolean isMetaQuest = questModel.contains("quest") || questManufacturer.contains("oculus") || questManufacturer.contains("meta");
+        if (PREF_USE_ALTERNATE_SURFACE && !isMetaQuest) getWindow().setBackgroundDrawable(null);
+        else getWindow().setBackgroundDrawable(new ColorDrawable(Color.BLACK));"""
+if main.count(old_bg) != 1:
+    raise SystemExit("Expected MainActivity alternate-surface background block; source changed upstream")
+activity.write_text(main.replace(old_bg, new_bg, 1))
+
+print("Applied null-safe SDL handling, Quest TextureView selection, and matching Quest window background")
