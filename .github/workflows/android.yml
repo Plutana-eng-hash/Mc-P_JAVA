@@ -3186,3 +3186,5 @@ jobs:
           retention-days: 30
 
 # Rebuild after reverting the Quest-only forced renderer override.
+
+# Trigger build with corrected Quest renderer patch anchor.
