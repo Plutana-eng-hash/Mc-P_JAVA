@@ -3122,6 +3122,10 @@ jobs:
         run: python3 .github/scripts/overlay_layout.py
       - name: Apply controller battery runtime overlay
         run: python3 .github/scripts/overlay_runtime.py
+      - name: Configure large native Meta Quest panel for Minecraft
+        run: python3 .github/scripts/quest_fullscreen.py
+      - name: Prevent SDL resize before surface initialization
+        run: python3 .github/scripts/patch_quest_sdl_resize.py
       - name: Patch launcher to import client version folders
         run: python3 .github/scripts/import_client_versions.py
       - name: Set up JDK 8 and 21
@@ -3180,3 +3184,7 @@ jobs:
           path: dist/Plt-JAVA.apk
           if-no-files-found: error
           retention-days: 30
+
+# Rebuild after reverting the Quest-only forced renderer override.
+
+# Trigger build with corrected Quest renderer patch anchor.
