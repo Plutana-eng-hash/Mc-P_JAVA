@@ -193,8 +193,7 @@ if "sourceCompatibility JavaVersion.VERSION_17" not in build:
         "targetCompatibility JavaVersion.VERSION_1_8",
         "targetCompatibility JavaVersion.VERSION_17"
     )
-if "compilerOptions" not in build:
-    build += "\nkotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }\n"
+# Built-in Kotlin inherits the JVM target from android.compileOptions.
 # AGP 9 removed the android.kotlinOptions DSL; strip any inherited block.
 build = re.sub(r"(?m)^\s*kotlinOptions\s*\{[^}]*\}\s*$", "", build)
 gradle.write_text(build)
