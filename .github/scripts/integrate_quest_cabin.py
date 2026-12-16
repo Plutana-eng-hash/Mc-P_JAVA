@@ -203,10 +203,10 @@ gradle.write_text(build)
 # incompatible external kotlin-android plugin to this runtime.
 gradle_properties = ROOT / "runtime-source/gradle.properties"
 props = gradle_properties.read_text() if gradle_properties.exists() else ""
-if re.search(r"(?m)^android\\.builtInKotlin\\s*=", props):
-    props = re.sub(r"(?m)^android\\.builtInKotlin\\s*=.*$", "android.builtInKotlin=true", props)
+if re.search(r"(?m)^android\.builtInKotlin\s*=", props):
+    props = re.sub(r"(?m)^android\.builtInKotlin\s*=.*$", "android.builtInKotlin=true", props)
 else:
-    props += "\\nandroid.builtInKotlin=true\\n"
+    props += "\nandroid.builtInKotlin=true\n"
 gradle_properties.write_text(props)
 
 ids = RUNTIME / "res/values/plt_quest_ids.xml"
