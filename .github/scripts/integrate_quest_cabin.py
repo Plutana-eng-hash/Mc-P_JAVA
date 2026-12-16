@@ -203,7 +203,6 @@ if "com.meta.spatial:meta-spatial-sdk-toolkit:0.15.0" not in build:
     implementation 'com.meta.spatial:meta-spatial-sdk-vr:0.15.0'
     implementation 'com.meta.spatial:meta-spatial-sdk-isdk:0.15.0'
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.6'
-}
 """
     if "dependencies {" not in build:
         raise SystemExit("Could not find app dependencies block for Meta Spatial SDK.")
