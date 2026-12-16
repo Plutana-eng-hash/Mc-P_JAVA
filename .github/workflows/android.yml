@@ -3122,7 +3122,7 @@ jobs:
         run: python3 .github/scripts/overlay_layout.py
       - name: Apply controller battery runtime overlay
         run: python3 .github/scripts/overlay_runtime.py
-      - name: Fix Minecraft fullscreen rendering on Meta Quest
+      - name: Configure large native Meta Quest panel for Minecraft
         run: python3 .github/scripts/quest_fullscreen.py
       - name: Patch launcher to import client version folders
         run: python3 .github/scripts/import_client_versions.py
