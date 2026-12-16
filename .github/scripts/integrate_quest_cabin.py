@@ -202,6 +202,18 @@ if "com.meta.spatial:meta-spatial-sdk-toolkit:0.15.0" not in build:
     build = build.replace("dependencies {", deps, 1)
 gradle.write_text(build)
 
+# Meta Spatial's toolkit contains inline JVM 11 bytecode. Keep the legacy
+# Amethyst Java sources at Java 8, but compile the new Kotlin activity to 11.
+kotlin_target = """
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+}
+"""
+if "JvmTarget.JVM_11" not in build:
+    build += kotlin_target
+    gradle.write_text(build)
+
+
 # AGP 9.3.1 has built-in Kotlin support. Enable it rather than applying the
 # incompatible external kotlin-android plugin to this runtime.
 gradle_properties = ROOT / "runtime-source/gradle.properties"
