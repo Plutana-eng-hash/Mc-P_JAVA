@@ -307,13 +307,13 @@ class PltCabinVrActivity : AppSystemActivity() {
 
 manifest = RUNTIME / "AndroidManifest.xml"
 m = manifest.read_text()
-if "xmlns:horizonos=" not in m:
+if "xmlns:metavr=" not in m:
     m = m.replace(
         "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"",
-        "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\" xmlns:horizonos=\"http://schemas.horizonos/sdk\"",
+        "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\" xmlns:metavr=\"http://schemas.meta.com/metavr-sdk\"",
         1
     )
-if "uses-horizonos-sdk" not in m:
+if "uses-metavr-sdk" not in m:
     m = m.replace(
         "<application",
         '<metavr:uses-metavr-sdk metavr:minSdkVersion="69" metavr:targetSdkVersion="207" />\n    <uses-feature android:name="android.hardware.vr.headtracking" android:required="false" />\n    <application',
