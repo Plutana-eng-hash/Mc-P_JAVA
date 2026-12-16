@@ -57,5 +57,23 @@ if text.count(old) != 1:
     raise SystemExit("Expected TextureView SDL surfaceDestroyed callback; source changed upstream")
 text = text.replace(old, new, 1)
 
+# SurfaceView is a separately composited Android layer. On Horizon OS spatial
+# panels this can appear as an opaque black layer above the game. Force the
+# TextureView path on Quest so the game is composed inside the app surface;
+# leave the existing renderer choice untouched on phones/tablets.
+old = """        } catch (NullPointerException ignored){}
+        if(useSurfaceView){"""
+new = """        } catch (NullPointerException ignored){}
+        String questModel = Build.MODEL == null ? "" : Build.MODEL.toLowerCase(java.util.Locale.ROOT);
+        String questManufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT);
+        if (questModel.contains("quest") || questManufacturer.contains("oculus") || questManufacturer.contains("meta")) {
+            useSurfaceView = false;
+            Log.i(TAG, "Meta Quest detected; using TextureView for spatial-panel rendering");
+        }
+        if(useSurfaceView){"""
+if text.count(old) != 1:
+    raise SystemExit("Expected renderer selection anchor; source changed upstream")
+text = text.replace(old, new, 1)
+
 source.write_text(text)
-print("Applied null-safe SDL lifecycle handling to MinecraftGLSurface")
+print("Applied null-safe SDL lifecycle handling and Meta Quest TextureView rendering")
