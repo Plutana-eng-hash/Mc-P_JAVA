@@ -206,17 +206,8 @@ if "sourceCompatibility JavaVersion.VERSION_17" not in build:
         "targetCompatibility JavaVersion.VERSION_1_8",
         "targetCompatibility JavaVersion.VERSION_17"
     )
-if "kotlinOptions" not in build:
-    marker = "\nafterEvaluate {"
-    if marker not in build:
-        raise SystemExit("Could not locate android block end for Kotlin JVM target.")
-    marker_at = build.index(marker)
-    before, after = build[:marker_at], build[marker_at:]
-    close_at = before.rfind("}")
-    if close_at < 0:
-        raise SystemExit("Could not locate android block closing brace.")
-    before = before[:close_at] + "\n    kotlinOptions { jvmTarget = '17' }\n" + before[close_at:]
-    build = before + after
+if "compilerOptions" not in build:
+    build += "\nkotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }\n"
 gradle.write_text(build)
 
 ids = RUNTIME / "res/values/plt_quest_ids.xml"
