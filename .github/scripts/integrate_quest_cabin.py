@@ -185,14 +185,7 @@ gradle = RUNTIME.parents[1] / "build.gradle"
 build = gradle.read_text()
 if "minSdkVersion 34" not in build:
     build = build.replace("minSdkVersion 21", "minSdkVersion 34", 1)
-if "sourceCompatibility JavaVersion.VERSION_17" not in build:
-    build = build.replace(
-        "sourceCompatibility JavaVersion.VERSION_1_8",
-        "sourceCompatibility JavaVersion.VERSION_17"
-    ).replace(
-        "targetCompatibility JavaVersion.VERSION_1_8",
-        "targetCompatibility JavaVersion.VERSION_17"
-    )
+# Keep the upstream Java 8 source/target for its dalvik.annotation compatibility shims.
 # Built-in Kotlin inherits the JVM target from android.compileOptions.
 # AGP 9 removed the android.kotlinOptions DSL; strip any inherited block.
 build = re.sub(r"(?m)^\s*kotlinOptions\s*\{[^}]*\}\s*$", "", build)
@@ -237,11 +230,13 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import com.meta.spatial.core.Entity
 import com.meta.spatial.core.Pose
+import com.meta.spatial.core.Quaternion
 import com.meta.spatial.core.SpatialFeature
 import com.meta.spatial.core.Vector3
 import com.meta.spatial.runtime.ReferenceSpace
 import com.meta.spatial.toolkit.AppSystemActivity
 import com.meta.spatial.toolkit.IntentPanelRegistration
+import com.meta.spatial.toolkit.DpPerMeterDisplayOptions
 import com.meta.spatial.toolkit.PanelRegistration
 import com.meta.spatial.toolkit.Panel
 import com.meta.spatial.toolkit.Transform
@@ -281,7 +276,7 @@ class PltCabinVrActivity : AppSystemActivity() {
         Entity.create(
             listOf(
                 Panel(panelRegistrationId = R.id.plt_quest_game_screen),
-                Transform(Pose(Vector3(0.0f, 1.55f, -2.6f))),
+                Transform(Pose(Vector3(0.0f, 1.55f, -2.6f), Quaternion.fromAxisAngle(Vector3(0.0f, 1.0f, 0.0f), 180.0f))),
                 Visible(true)
             )
         )
@@ -303,7 +298,7 @@ class PltCabinVrActivity : AppSystemActivity() {
                 }
             },
             settingsCreator = {
-                UIPanelSettings(shape = QuadShapeOptions(width = 3.4f, height = 1.91f))
+                UIPanelSettings(shape = QuadShapeOptions(width = 3.4f, height = 1.91f), display = DpPerMeterDisplayOptions(dpPerMeter = 300f, resolutionScale = 1.0f))
             }
         )
     )
