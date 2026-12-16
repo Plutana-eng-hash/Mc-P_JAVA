@@ -3165,7 +3165,13 @@ jobs:
           ORG_GRADLE_JAVA_INSTALLATIONS_PATHS: ${{ env.JAVA_HOME_8_X64 }}
         run: |
           set -o pipefail
-          ./gradlew --no-daemon :app_pojavlauncher:assembleDebug 2>&1 | tee ../gradle-build.log
+          {
+            echo "===== Patched app_pojavlauncher/build.gradle lines 180-215 ====="
+            nl -ba app_pojavlauncher/build.gradle | sed -n '180,215p'
+            echo "===== Remaining kotlinOptions references ====="
+            grep -n "kotlinOptions" app_pojavlauncher/build.gradle || true
+          } | tee ../gradle-build.log
+          ./gradlew --no-daemon :app_pojavlauncher:assembleDebug 2>&1 | tee -a ../gradle-build.log
       - name: Report Gradle failure in the pull request
         if: failure() && github.event_name == 'pull_request'
         env:
