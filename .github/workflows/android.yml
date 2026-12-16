@@ -7,6 +7,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  issues: write
+  pull-requests: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -3158,9 +3160,22 @@ jobs:
           PY
       - name: Build full launcher with bundled Android Java/LWJGL runtime
         working-directory: runtime-source
+        shell: bash
         env:
           ORG_GRADLE_JAVA_INSTALLATIONS_PATHS: ${{ env.JAVA_HOME_8_X64 }}
-        run: ./gradlew --no-daemon :app_pojavlauncher:assembleDebug
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :app_pojavlauncher:assembleDebug 2>&1 | tee ../gradle-build.log
+      - name: Report Gradle failure in the pull request
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -f gradle-build.log ]; then
+            tail -n 120 gradle-build.log > gradle-failure.txt
+            gh pr comment "$PR_NUMBER" --body-file gradle-failure.txt
+          fi
       - name: Stage Plt-JAVA APK
         run: |
           mkdir -p dist
