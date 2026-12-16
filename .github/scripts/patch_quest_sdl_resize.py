@@ -65,8 +65,6 @@ new_texture = """            TextureView textureView = new TextureView(getContex
             // Quest's spatial panel must composite the game texture with the
             // Android control overlay; an opaque texture can leave a black
             // backing plane when the compositor reorders panel layers.
-            boolean isMetaQuest = (Build.MODEL + " " + Build.DEVICE + " " + Build.MANUFACTURER)
-                    .toLowerCase(java.util.Locale.ROOT).contains("quest");
             textureView.setOpaque(!isMetaQuest);
             textureView.setAlpha(1.0f);"""
 if text.count(old_texture) != 1:
