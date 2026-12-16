@@ -1,0 +1,319 @@
+from pathlib import Path
+import base64
+import json
+import math
+import struct
+import zlib
+
+ROOT = Path(".")
+RUNTIME = ROOT / "runtime-source/app_pojavlauncher/src/main"
+VOXEL_FILE = ROOT / ".github/assets/y23_snowy_cabin_voxels.json"
+if not VOXEL_FILE.is_file():
+    raise SystemExit("Missing the checked-in Y23 Snowy Cabin voxel asset.")
+
+data = json.loads(VOXEL_FILE.read_text())
+if data.get("format") != "plt-voxel-cabin-v1":
+    raise SystemExit("Unsupported cabin voxel asset format.")
+raw = zlib.decompress(base64.b64decode(data["data"]))
+if len(raw) != int(data["block_count"]) * 4:
+    raise SystemExit("Cabin voxel payload is corrupt: unexpected decoded byte count.")
+
+bounds = data["bounds"]
+palette = data["palette"]
+origin = data["origin"]
+voxels = {}
+for offset in range(0, len(raw), 4):
+    x, y, z, block_id = struct.unpack("bbbb", raw[offset:offset + 4])
+    if block_id < 0 or block_id >= len(palette):
+        raise SystemExit("Cabin voxel payload contains an invalid palette index.")
+    key = (bounds["x"] + x, bounds["y"] + y, bounds["z"] + z)
+    voxels[key] = palette[block_id]
+
+transparent = {
+    "minecraft:air", "minecraft:cave_air", "minecraft:void_air",
+    "minecraft:grass", "minecraft:fern", "minecraft:large_fern",
+    "minecraft:oak_leaves", "minecraft:spruce_leaves",
+    "minecraft:rose_bush", "minecraft:sweet_berry_bush",
+    "minecraft:wheat", "minecraft:potatoes",
+    "minecraft:potted_blue_orchid", "minecraft:potted_fern",
+    "minecraft:potted_oak_sapling", "minecraft:potted_spruce_sapling",
+}
+colors = {
+    "snow": (235, 243, 250, 255), "spruce": (62, 91, 66, 255),
+    "wood": (132, 96, 59, 255), "spruce_log": (101, 75, 49, 255),
+    "stone": (128, 128, 128, 255), "brick": (151, 83, 70, 255),
+    "glass": (168, 215, 228, 150), "lantern": (255, 205, 105, 255),
+    "leaves": (52, 98, 64, 255), "bed": (160, 52, 58, 255),
+    "grass": (96, 133, 72, 255), "dirt": (121, 86, 60, 255),
+}
+def block_color(name):
+    if name == "minecraft:snow": return colors["snow"]
+    if "leaves" in name: return colors["leaves"]
+    if "lantern" in name or "torch" in name: return colors["lantern"]
+    if "glass" in name or "iron_bars" in name: return colors["glass"]
+    if "bed" in name or "carpet" in name: return colors["bed"]
+    if "spruce_log" in name or "stripped_spruce" in name: return colors["spruce_log"]
+    if "spruce" in name or "oak_fence" in name or "oak_stairs" in name: return colors["wood"]
+    if "brick" in name: return colors["brick"]
+    if "stone" in name or "cobblestone" in name: return colors["stone"]
+    if "grass" in name or "fern" in name or "bush" in name: return colors["grass"]
+    if "dirt" in name or "farmland" in name: return colors["dirt"]
+    return (145, 135, 119, 255)
+
+# Build a compact, static GLB directly from the supplied 1.16.5 world blocks.
+# The model is centered on the original player's saved position.
+face_defs = [
+    ((1, 0, 0), [(1,0,0),(1,1,0),(1,1,1),(1,0,1)]),
+    ((-1,0,0),[(0,0,1),(0,1,1),(0,1,0),(0,0,0)]),
+    ((0,1,0), [(0,1,1),(1,1,1),(1,1,0),(0,1,0)]),
+    ((0,-1,0),[(0,0,0),(1,0,0),(1,0,1),(0,0,1)]),
+    ((0,0,1), [(1,0,1),(1,1,1),(0,1,1),(0,0,1)]),
+    ((0,0,-1),[(0,0,0),(0,1,0),(1,1,0),(1,0,0)]),
+]
+positions, normals, vertex_colors, indices = [], [], [], []
+for (x, y, z), name in voxels.items():
+    rgba = block_color(name)
+    for normal, corners in face_defs:
+        dx, dy, dz = normal
+        neighbor = voxels.get((x + dx, y + dy, z + dz))
+        if neighbor is not None and neighbor not in transparent:
+            continue
+        if neighbor == name:
+            continue
+        base = len(positions)
+        for cx, cy, cz in corners:
+            positions.append((
+                x + cx - origin["x"],
+                y + cy - origin["y"],
+                z + cz - origin["z"],
+            ))
+            normals.append(normal)
+            vertex_colors.append(rgba)
+        indices.extend((base, base + 1, base + 2, base, base + 2, base + 3))
+
+if not positions:
+    raise SystemExit("Cabin voxel model produced no visible geometry.")
+
+def pack_floats(values):
+    return struct.pack("<" + "f" * len(values), *values)
+def pack_u32(values):
+    return struct.pack("<" + "I" * len(values), *values)
+def align4(blob):
+    return blob + (b"\0" * ((-len(blob)) % 4))
+
+pos_flat = [v for p in positions for v in p]
+norm_flat = [v for n in normals for v in n]
+color_flat = bytes(v for c in vertex_colors for v in c)
+bin_data = bytearray()
+views, accessors = [], []
+def add_view(blob, target):
+    while len(bin_data) % 4:
+        bin_data.append(0)
+    offset = len(bin_data)
+    bin_data.extend(blob)
+    item = {"buffer": 0, "byteOffset": offset, "byteLength": len(blob)}
+    if target:
+        item["target"] = target
+    views.append(item)
+    return len(views) - 1
+def add_accessor(view, component, count, kind, normalized=False, minimum=None, maximum=None):
+    item = {"bufferView": view, "componentType": component, "count": count, "type": kind}
+    if normalized:
+        item["normalized"] = True
+    if minimum is not None: item["min"] = minimum
+    if maximum is not None: item["max"] = maximum
+    accessors.append(item)
+    return len(accessors) - 1
+
+pview = add_view(pack_floats(pos_flat), 34962)
+nview = add_view(pack_floats(norm_flat), 34962)
+cview = add_view(color_flat, 34962)
+iview = add_view(pack_u32(indices), 34963)
+pmin = [min(p[i] for p in positions) for i in range(3)]
+pmax = [max(p[i] for p in positions) for i in range(3)]
+pa = add_accessor(pview, 5126, len(positions), "VEC3", minimum=pmin, maximum=pmax)
+na = add_accessor(nview, 5126, len(normals), "VEC3")
+ca = add_accessor(cview, 5121, len(vertex_colors), "VEC4", normalized=True)
+ia = add_accessor(iview, 5125, len(indices), "SCALAR")
+gltf = {
+    "asset": {"version": "2.0", "generator": "Plt-JAVA Y23 Snowy Cabin converter"},
+    "scene": 0, "scenes": [{"nodes": [0]}],
+    "nodes": [{"name": "Y23 Snowy Cabin", "mesh": 0}],
+    "meshes": [{"primitives": [{
+        "attributes": {"POSITION": pa, "NORMAL": na, "COLOR_0": ca},
+        "indices": ia, "material": 0, "mode": 4
+    }]}],
+    "materials": [{"pbrMetallicRoughness": {
+        "baseColorFactor": [1,1,1,1], "metallicFactor": 0, "roughnessFactor": 1
+    }, "doubleSided": True}],
+    "buffers": [{"byteLength": len(bin_data)}],
+    "bufferViews": views, "accessors": accessors,
+}
+json_chunk = json.dumps(gltf, separators=(",", ":")).encode("utf-8")
+json_chunk = align4(json_chunk)
+bin_chunk = align4(bytes(bin_data))
+total = 12 + 8 + len(json_chunk) + 8 + len(bin_chunk)
+glb = (
+    b"glTF" + struct.pack("<II", 2, total) +
+    struct.pack("<I4s", len(json_chunk), b"JSON") + json_chunk +
+    struct.pack("<I4s", len(bin_chunk), b"BIN\0") + bin_chunk
+)
+assets = RUNTIME / "assets"
+world_assets = assets / "plt-worlds"
+scene_assets = assets / "scenes"
+world_assets.mkdir(parents=True, exist_ok=True)
+scene_assets.mkdir(parents=True, exist_ok=True)
+(world_assets / "y23-snowy-cabin.glb").write_bytes(glb)
+
+# A screen panel is placed inside the cabin scene; the Quest activity binds it
+# to Amethyst's existing Minecraft game Activity.
+composition = {
+    "nodes": [
+        {
+            "name": "MinecraftScreen",
+            "translation": [0.0, 1.55, -2.6],
+            "extras": {"meta_spatial": {"components": {
+                "com.meta.aether.toolkit.Panel": {
+                    "panel": {"value": "@id/plt_quest_game_screen", "type": "String", "keyString": "panel"}
+                },
+                "com.meta.aether.toolkit.PanelDimensions": {
+                    "dimensions": {"keyString": "dimensions", "type": "Vector2", "value": [3.4, 1.91]}
+                }
+            }, "version": 1}}
+        },
+        {"name": "Y23SnowyCabin", "asset": 0}
+    ],
+    "scenes": [{"name": "Y23 Snowy Cabin", "nodes": [1, 0]}],
+    "scene": 0,
+    "assets": [{"name": "Y23 Snowy Cabin", "uri": "../plt-worlds/y23-snowy-cabin.glb"}],
+    "asset": {"experience": False, "copyright": "", "version": "2.0",
+              "generator": "Plt-JAVA", "minVersion": "2.0"}
+}
+(scene_assets / "Composition.glxf").write_text(json.dumps(composition, separators=(",", ":")))
+
+# Add the Spatial SDK to the existing Amethyst runtime without replacing its
+# Java/LWJGL implementation or its normal Android launcher.
+gradle = RUNTIME.parent / "build.gradle"
+build = gradle.read_text()
+if "org.jetbrains.kotlin.android" not in build:
+    build = build.replace(
+        "plugins { id 'com.android.application' version '9.3.1' }",
+        "plugins { id 'com.android.application' version '9.3.1'; id 'org.jetbrains.kotlin.android' version '2.2.0' }",
+        1
+    )
+if "com.meta.spatial:meta-spatial-sdk-toolkit:0.15.0" not in build:
+    build += """
+dependencies {
+    implementation 'com.meta.spatial:meta-spatial-sdk:0.15.0'
+    implementation 'com.meta.spatial:meta-spatial-sdk-toolkit:0.15.0'
+    implementation 'com.meta.spatial:meta-spatial-sdk-vr:0.15.0'
+}
+"""
+if "sourceCompatibility JavaVersion.VERSION_17" not in build:
+    build = build.replace(
+        "sourceCompatibility JavaVersion.VERSION_1_8",
+        "sourceCompatibility JavaVersion.VERSION_17"
+    ).replace(
+        "targetCompatibility JavaVersion.VERSION_1_8",
+        "targetCompatibility JavaVersion.VERSION_17"
+    )
+if "kotlinOptions" not in build:
+    build += "\nkotlinOptions { jvmTarget = '17' }\n"
+gradle.write_text(build)
+
+ids = RUNTIME / "res/values/plt_quest_ids.xml"
+ids.write_text("""<?xml version="1.0" encoding="utf-8"?>
+<resources><item name="plt_quest_game_screen" type="id"/></resources>
+""")
+
+activity = RUNTIME / "java/net/kdt/pojavlaunch/PltCabinVrActivity.kt"
+activity.write_text(r'''package net.kdt.pojavlaunch
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import com.meta.spatial.core.Entity
+import com.meta.spatial.core.SpatialFeature
+import com.meta.spatial.core.Vector3
+import com.meta.spatial.runtime.ReferenceSpace
+import com.meta.spatial.toolkit.AppSystemActivity
+import com.meta.spatial.toolkit.IntentPanelRegistration
+import com.meta.spatial.toolkit.PanelRegistration
+import com.meta.spatial.toolkit.QuadShapeOptions
+import com.meta.spatial.toolkit.UIPanelSettings
+import com.meta.spatial.vr.VRFeature
+
+class PltCabinVrActivity : AppSystemActivity() {
+    private var cabinRoot: Entity? = null
+
+    override fun registerFeatures(): List<SpatialFeature> = listOf(VRFeature(this))
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        cabinRoot = Entity.create()
+        glXFManager.inflateGLXF(
+            Uri.parse("apk:///scenes/Composition.glxf"),
+            rootEntity = cabinRoot!!
+        )
+    }
+
+    override fun onSceneReady() {
+        super.onSceneReady()
+        scene.setReferenceSpace(ReferenceSpace.LOCAL_FLOOR)
+        scene.setLightingEnvironment(
+            ambientColor = Vector3(0.42f, 0.48f, 0.55f),
+            sunColor = Vector3(2.2f, 2.25f, 2.4f),
+            sunDirection = -Vector3(0.3f, 1.0f, -0.4f),
+            environmentIntensity = 0.65f
+        )
+        scene.setViewOrigin(0.0f, 1.6f, 0.0f, 0.0f)
+        scene.enableHolePunching(true)
+    }
+
+    override fun registerPanels(): List<PanelRegistration> = listOf(
+        IntentPanelRegistration(
+            registrationId = R.id.plt_quest_game_screen,
+            intentCreator = {
+                Intent(this, MainActivity::class.java).apply {
+                    action = Intent.ACTION_MAIN
+                    putExtra(MainActivity.INTENT_MINECRAFT_VERSION, "1.16.5")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            },
+            settingsCreator = {
+                UIPanelSettings(shape = QuadShapeOptions(width = 3.4f, height = 1.91f))
+            }
+        )
+    )
+}
+''')
+
+manifest = RUNTIME / "AndroidManifest.xml"
+m = manifest.read_text()
+if "xmlns:horizonos=" not in m:
+    m = m.replace(
+        "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"",
+        "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\" xmlns:horizonos=\"http://schemas.horizonos/sdk\"",
+        1
+    )
+if "uses-horizonos-sdk" not in m:
+    m = m.replace(
+        "<application",
+        '<horizonos:uses-horizonos-sdk horizonos:minSdkVersion="69" horizonos:targetSdkVersion="69" />\\n    <uses-feature android:name="android.hardware.vr.headtracking" android:required="false" />\\n    <application',
+        1
+    )
+if "com.oculus.supportedDevices" not in m:
+    m = m.replace(
+        "<application",
+        '<application',
+        1
+    )
+    m = m.replace(
+        "</application>",
+        '    <meta-data android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s" />\\n        <activity android:name=".PltCabinVrActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="landscape" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" android:configChanges="screenSize|screenLayout|orientation|keyboardHidden|keyboard|navigation|uiMode">\\n            <intent-filter>\\n                <action android:name="android.intent.action.MAIN" />\\n                <category android:name="com.oculus.intent.category.VR" />\\n                <category android:name="com.oculus.intent.category.DEFAULT" />\\n                <category android:name="com.oculus.intent.category.VR_HOME_LAUNCHER" />\\n            </intent-filter>\\n        </activity>\\n    </application>',
+        1
+    )
+manifest.write_text(m)
+
+print(f"Built Y23 Snowy Cabin Quest scene: {len(voxels)} source blocks, {len(indices)//6} visible quads, {len(glb)} byte GLB.")
+print("Added Meta Spatial SDK immersive activity and Minecraft activity-panel registration.")
