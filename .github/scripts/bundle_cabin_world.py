@@ -129,8 +129,7 @@ if import_line not in menu:
     anchor = "import net.kdt.pojavlaunch.Tools;"
     if anchor not in menu:
         raise SystemExit("Could not find Tools import in MainMenuFragment")
-    menu = menu.replace(anchor, anchor + "
-" + import_line, 1)
+    menu = menu.replace(anchor, anchor + chr(10) + import_line, 1)
 button_anchor = "        Button mOpenDirectoryButton = view.findViewById(R.id.open_files_button);"
 button_code = """        Button mCabinWorldButton = view.findViewById(R.id.plt_cabin_world_button);
         if (mCabinWorldButton != null) {
@@ -141,8 +140,7 @@ button_code = """        Button mCabinWorldButton = view.findViewById(R.id.plt_c
 if "PltCabinWorldInstaller.install" not in menu:
     if button_anchor not in menu:
         raise SystemExit("Could not find Open Files button binding in MainMenuFragment")
-    menu = menu.replace(button_anchor, button_anchor + "
-" + button_code, 1)
+    menu = menu.replace(button_anchor, button_anchor + chr(10) + button_code, 1)
 menu_file.write_text(menu)
 
 ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
