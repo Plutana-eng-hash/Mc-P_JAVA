@@ -3124,6 +3124,8 @@ jobs:
         run: python3 .github/scripts/overlay_runtime.py
       - name: Configure large native Meta Quest panel for Minecraft
         run: python3 .github/scripts/quest_fullscreen.py
+      - name: Prevent SDL resize before surface initialization
+        run: python3 .github/scripts/patch_quest_sdl_resize.py
       - name: Patch launcher to import client version folders
         run: python3 .github/scripts/import_client_versions.py
       - name: Set up JDK 8 and 21
