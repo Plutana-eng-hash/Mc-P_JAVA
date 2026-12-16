@@ -3184,3 +3184,5 @@ jobs:
           path: dist/Plt-JAVA.apk
           if-no-files-found: error
           retention-days: 30
+
+# Rebuild after reverting the Quest-only forced renderer override.
