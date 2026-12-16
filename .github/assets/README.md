@@ -1,0 +1,1 @@
+`y23_snowy_cabin_voxels.json` is the compact block-geometry extract from the supplied Y23 - Snowy Cabin (1.16.5) Minecraft world (DataVersion 2586). The Android build converts it into a GLB model and a Meta Spatial GLXF scene, then packages both in the APK. The Quest environment is therefore embedded; it does not require a separate world installation or download.

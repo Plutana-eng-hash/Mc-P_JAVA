@@ -7,6 +7,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  issues: write
+  pull-requests: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -3124,6 +3126,11 @@ jobs:
         run: python3 .github/scripts/overlay_runtime.py
       - name: Patch launcher to import client version folders
         run: python3 .github/scripts/import_client_versions.py
+      - name: Build embedded Y23 Snowy Cabin Quest environment and Minecraft screen
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 .github/scripts/integrate_quest_cabin.py 2>&1 | tee cabin-build.log
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
         with:
@@ -3156,9 +3163,42 @@ jobs:
           PY
       - name: Build full launcher with bundled Android Java/LWJGL runtime
         working-directory: runtime-source
+        shell: bash
         env:
           ORG_GRADLE_JAVA_INSTALLATIONS_PATHS: ${{ env.JAVA_HOME_8_X64 }}
-        run: ./gradlew --no-daemon :app_pojavlauncher:assembleDebug
+        run: |
+          set -o pipefail
+          set +e
+          ./gradlew --no-daemon :app_pojavlauncher:assembleDebug 2>&1 | tee ../gradle-build.log
+          build_status=${PIPESTATUS[0]}
+          {
+            echo "===== Patched app_pojavlauncher/build.gradle lines 180-215 ====="
+            nl -ba app_pojavlauncher/build.gradle | sed -n '180,215p'
+            echo "===== Remaining kotlinOptions references ====="
+            grep -n "kotlinOptions" app_pojavlauncher/build.gradle || true
+            echo "===== Kotlin plugin/compiler configuration ====="
+            grep -n "org.jetbrains.kotlin.android\|compilerOptions\|JvmTarget" app_pojavlauncher/build.gradle || true
+          } | tee -a ../gradle-build.log
+          exit "$build_status"
+      - name: Report Gradle failure in the pull request
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -f gradle-build.log ] || [ -f cabin-build.log ]; then
+            {
+              if [ -f cabin-build.log ]; then
+                echo "===== Cabin integration script output ====="
+                cat cabin-build.log
+              fi
+              if [ -f gradle-build.log ]; then
+                echo "===== Gradle build output and diagnostics ====="
+                tail -n 120 gradle-build.log
+              fi
+            } > gradle-failure.txt
+            gh pr comment "$PR_NUMBER" --body-file gradle-failure.txt
+          fi
       - name: Stage Plt-JAVA APK
         run: |
           mkdir -p dist
