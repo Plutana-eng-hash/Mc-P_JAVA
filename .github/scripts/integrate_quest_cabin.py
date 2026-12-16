@@ -183,12 +183,12 @@ composition = {
 # Java/LWJGL implementation or its normal Android launcher.
 gradle = RUNTIME.parents[1] / "build.gradle"
 build = gradle.read_text()
-if "minSdkVersion 34" not in build:
-    build = build.replace("minSdkVersion 21", "minSdkVersion 34", 1)
-# Keep the upstream Java 8 source/target for its dalvik.annotation compatibility shims.
-# Built-in Kotlin inherits the JVM target from android.compileOptions.
+if "minSdkVersion 32" not in build:
+    build = build.replace("minSdkVersion 21", "minSdkVersion 32", 1)
+# Spatial SDK inline classes target JVM 11. Keep Java and Kotlin bytecode aligned.
+build = build.replace("JavaVersion.VERSION_1_8", "JavaVersion.VERSION_11")
 # AGP 9 removed the android.kotlinOptions DSL; strip any inherited block.
-build = re.sub(r"(?m)^\s*kotlinOptions\s*\{[^}]*\}\s*$", "", build)
+build = re.sub(r"(?m)^\\s*kotlinOptions\\s*\\{[^}]*\\}\\s*$", "", build)
 if "com.meta.spatial:meta-spatial-sdk-toolkit:0.15.0" not in build:
     deps = """dependencies {
     implementation 'com.meta.spatial:meta-spatial-sdk:0.15.0'
