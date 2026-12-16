@@ -1,3 +1,4 @@
+# Quest renderer patch: keep SDL callbacks null-safe and use native EGL SurfaceView.
 from pathlib import Path
 
 source = Path("runtime-source/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MinecraftGLSurface.java")
