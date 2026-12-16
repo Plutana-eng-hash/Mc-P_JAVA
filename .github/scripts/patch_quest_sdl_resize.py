@@ -39,31 +39,4 @@ for old, new in replacements:
         raise SystemExit("Expected exactly one SDL lifecycle source snippet; upstream source changed")
     text = text.replace(old, new, 1)
 
-old = """        } catch (NullPointerException ignored){}
-        if(useSurfaceView){"""
-new = """        } catch (NullPointerException ignored){}
-        String questModel = Build.MODEL == null ? "" : Build.MODEL.toLowerCase(java.util.Locale.ROOT);
-        String questManufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT);
-        boolean isMetaQuest = questModel.contains("quest") || questManufacturer.contains("oculus") || questManufacturer.contains("meta");
-        if (isMetaQuest) {
-            // Use the native EGL window surface on Quest. The TextureView path
-            // leaves the game image black on Horizon OS even when controls draw.
-            useSurfaceView = true;
-            Log.i(TAG, "Meta Quest detected; using native SurfaceView for Minecraft EGL output");
-        }
-        if(useSurfaceView){"""
-if text.count(old) != 1:
-    raise SystemExit("Expected renderer selection anchor exactly once")
-text = text.replace(old, new, 1)
-
-old = """            SurfaceView surfaceView = new SurfaceView(getContext());
-            mSurface = surfaceView;"""
-new = """            SurfaceView surfaceView = new SurfaceView(getContext());
-            surfaceView.setZOrderOnTop(false);
-            surfaceView.setZOrderMediaOverlay(false);
-            mSurface = surfaceView;"""
-if text.count(old) != 1:
-    raise SystemExit("Expected SurfaceView creation anchor exactly once")
-source.write_text(text.replace(old, new, 1))
-
-print("Applied null-safe SDL callbacks and native SurfaceView EGL rendering for Quest")
+print("Applied null-safe SDL lifecycle callbacks; left upstream renderer selection unchanged")
