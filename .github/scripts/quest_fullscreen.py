@@ -1,115 +1,42 @@
 from pathlib import Path
 
-root = Path("runtime-source/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch")
-activity_file = root / "MainActivity.java"
-source = activity_file.read_text()
+manifest_file = Path("runtime-source/app_pojavlauncher/src/main/AndroidManifest.xml")
+manifest = manifest_file.read_text()
 
-# Quest runs Android apps in a spatial window. Keep Minecraft's Android render
-# surface edge-to-edge and hide Android chrome while the game activity is active.
-helper = r"""
-    private boolean pltIsMetaQuest() {
-        String manufacturer = android.os.Build.MANUFACTURER == null ? "" : android.os.Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT);
-        String brand = android.os.Build.BRAND == null ? "" : android.os.Build.BRAND.toLowerCase(java.util.Locale.ROOT);
-        String model = android.os.Build.MODEL == null ? "" : android.os.Build.MODEL.toLowerCase(java.util.Locale.ROOT);
-        String device = android.os.Build.DEVICE == null ? "" : android.os.Build.DEVICE.toLowerCase(java.util.Locale.ROOT);
-        return manufacturer.contains("meta") || manufacturer.contains("oculus")
-                || brand.contains("meta") || brand.contains("oculus")
-                || model.contains("quest") || model.contains("oculus")
-                || device.contains("quest") || device.equals("hollywood");
-    }
+# Meta Horizon OS runs ordinary Android apps as spatial panels. Android
+# immersive/fullscreen flags do not enlarge that panel. Declare the Quest
+# panel size on the launcher, launcher UI, and Minecraft game activities.
+supported = '''        <meta-data
+            android:name="com.oculus.supportedDevices"
+            android:value="quest2|questpro|quest3|quest3s" />
+'''
+if 'android:name="com.oculus.supportedDevices"' not in manifest:
+    anchor = '    <application\n'
+    if manifest.count(anchor) != 1:
+        raise SystemExit("Quest panel patch: application manifest anchor missing")
+    manifest = manifest.replace(anchor, anchor + supported, 1)
 
-    private void pltApplyQuestFullscreen() {
-        if (!pltIsMetaQuest()) return;
-        final int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN
-                | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-        final View decor = getWindow().getDecorView();
-        decor.setFitsSystemWindows(false);
-        decor.setSystemUiVisibility(flags);
-        decor.setOnSystemUiVisibilityChangeListener(visibility -> {
-            if ((visibility & View.SYSTEM_UI_FLAG_FULLSCREEN) == 0
-                    || (visibility & View.SYSTEM_UI_FLAG_HIDE_NAVIGATION) == 0) {
-                decor.setSystemUiVisibility(flags);
-            }
-        });
-        if (contentFrame != null) contentFrame.setFitsSystemWindows(false);
-        if (minecraftGLView != null) {
-            minecraftGLView.setFitsSystemWindows(false);
-            minecraftGLView.requestLayout();
-            minecraftGLView.post(() -> {
-                minecraftGLView.refreshSize(true);
-                if (touchControllerInputView != null) {
-                    touchControllerInputView.setSize(minecraftGLView.getWidth(), minecraftGLView.getHeight());
-                }
-            });
-        }
-        if (mControlLayout != null) {
-            mControlLayout.setFitsSystemWindows(false);
-            mControlLayout.requestLayout();
-        }
-    }
+layout = '''            <layout
+                android:defaultWidth="1600dp"
+                android:defaultHeight="960dp" />
+'''
+for activity in (".TestStorageActivity", ".LauncherActivity", ".MainActivity"):
+    start = manifest.find('android:name="' + activity + '"')
+    if start < 0:
+        raise SystemExit("Quest panel patch: activity missing: " + activity)
+    activity_start = manifest.rfind("        <activity", 0, start)
+    activity_end = manifest.find("</activity>", start)
+    self_closing_end = manifest.find("/>", start)
+    if self_closing_end >= 0 and (activity_end < 0 or self_closing_end < activity_end):
+        # Convert self-closing activities to a normal activity element so the
+        # Quest window layout declaration can be nested inside it.
+        tag_end = self_closing_end + 2
+        tag = manifest[activity_start:tag_end]
+        tag = tag[:-2].rstrip() + ">\n" + layout + "        </activity>"
+        manifest = manifest[:activity_start] + tag + manifest[tag_end:]
+    elif activity_end >= 0:
+        if 'android:defaultWidth="1600dp"' not in manifest[activity_start:activity_end]:
+            manifest = manifest[:activity_end] + layout + manifest[activity_end:]
 
-"""
-if "private boolean pltIsMetaQuest()" not in source:
-    marker = "    @Nullable\n    private RectF inputAreaRect;"
-    if source.count(marker) != 1:
-        raise SystemExit("Quest fullscreen patch: MainActivity field anchor missing")
-    source = source.replace(marker, helper + marker, 1)
-
-# Apply after the render hierarchy exists, then again whenever Android restores focus.
-if "pltApplyQuestFullscreen();" not in source:
-    marker = "        initLayout(R.layout.activity_basemain);"
-    if source.count(marker) != 1:
-        raise SystemExit("Quest fullscreen patch: activity layout anchor missing")
-    source = source.replace(marker, marker + "\n        pltApplyQuestFullscreen();", 1)
-
-resume = """    public void onResume() {
-        super.onResume();
-        if(PREF_ENABLE_GYRO) mGyroControl.enable();"""
-resume_new = """    public void onResume() {
-        super.onResume();
-        pltApplyQuestFullscreen();
-        if(PREF_ENABLE_GYRO) mGyroControl.enable();"""
-if resume in source:
-    source = source.replace(resume, resume_new, 1)
-elif "pltApplyQuestFullscreen();" not in source[source.find("public void onResume()"):source.find("protected void onPause()")]:
-    raise SystemExit("Quest fullscreen patch: onResume anchor missing")
-
-focus_old = """        if (hasFocus) {
-            Tools.setFullscreen(this, setFullscreen());
-        }"""
-focus_new = """        if (hasFocus) {
-            Tools.setFullscreen(this, setFullscreen());
-            pltApplyQuestFullscreen();
-        }"""
-if focus_old in source:
-    source = source.replace(focus_old, focus_new, 1)
-elif "pltApplyQuestFullscreen();" not in source[source.find("public void onWindowFocusChanged"):]:
-    raise SystemExit("Quest fullscreen patch: window-focus anchor missing")
-
-# Keep the actual OpenGL surface measured from the visible game view, not the
-# headset's physical panel dimensions; this prevents a stretched/cropped frame.
-surface_file = root / "MinecraftGLSurface.java"
-surface = surface_file.read_text()
-if "Quest surface uses its measured content bounds" not in surface:
-    marker = """        newWidth = Tools.getDisplayFriendlyRes(getWidth(), LauncherPreferences.PREF_SCALE_FACTOR);
-        newHeight = Tools.getDisplayFriendlyRes(getHeight(), LauncherPreferences.PREF_SCALE_FACTOR);"""
-    replacement = """        // Quest may host this Android activity in a spatial panel. Use the
-        // actual game surface bounds (not the headset's physical display size).
-        // This keeps Minecraft's framebuffer matched to the visible panel.
-        // Quest surface uses its measured content bounds.
-        newWidth = Tools.getDisplayFriendlyRes(getWidth(), LauncherPreferences.PREF_SCALE_FACTOR);
-        newHeight = Tools.getDisplayFriendlyRes(getHeight(), LauncherPreferences.PREF_SCALE_FACTOR);"""
-    if surface.count(marker) != 1:
-        raise SystemExit("Quest fullscreen patch: surface-size anchor missing")
-    surface = surface.replace(marker, replacement, 1)
-    surface_file.write_text(surface)
-
-activity_file.write_text(source)
-print("Quest fullscreen and render-surface sizing patch applied")
+manifest_file.write_text(manifest)
+print("Meta Quest large-panel sizing applied to launcher and Minecraft activities")
