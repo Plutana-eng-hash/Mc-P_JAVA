@@ -221,6 +221,10 @@ activity.write_text(r'''package net.kdt.pojavlaunch
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import com.meta.spatial.core.Entity
 import com.meta.spatial.core.Pose
@@ -239,13 +243,14 @@ import com.meta.spatial.vr.VRFeature
 
 class PltCabinVrActivity : AppSystemActivity() {
     private var cabinRoot: Entity? = null
+    private val sceneScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun registerFeatures(): List<SpatialFeature> = listOf(VRFeature(this))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cabinRoot = Entity.create()
-        activityScope.launch {
+        sceneScope.launch {
             glXFManager.inflateGLXF(
                 Uri.parse("apk:///scenes/Composition.glxf"),
                 rootEntity = cabinRoot!!
@@ -271,6 +276,11 @@ class PltCabinVrActivity : AppSystemActivity() {
                 Visible(true)
             )
         )
+    }
+
+    override fun onDestroy() {
+        sceneScope.cancel()
+        super.onDestroy()
     }
 
     override fun registerPanels(): List<PanelRegistration> = listOf(
