@@ -196,6 +196,18 @@ if "sourceCompatibility JavaVersion.VERSION_17" not in build:
 # Built-in Kotlin inherits the JVM target from android.compileOptions.
 # AGP 9 removed the android.kotlinOptions DSL; strip any inherited block.
 build = re.sub(r"(?m)^\s*kotlinOptions\s*\{[^}]*\}\s*$", "", build)
+if "com.meta.spatial:meta-spatial-sdk-toolkit:0.15.0" not in build:
+    deps = """dependencies {
+    implementation 'com.meta.spatial:meta-spatial-sdk:0.15.0'
+    implementation 'com.meta.spatial:meta-spatial-sdk-toolkit:0.15.0'
+    implementation 'com.meta.spatial:meta-spatial-sdk-vr:0.15.0'
+    implementation 'com.meta.spatial:meta-spatial-sdk-isdk:0.15.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.6'
+}
+"""
+    if "dependencies {" not in build:
+        raise SystemExit("Could not find app dependencies block for Meta Spatial SDK.")
+    build = build.replace("dependencies {", deps, 1)
 gradle.write_text(build)
 
 # AGP 9.3.1 has built-in Kotlin support. Enable it rather than applying the
