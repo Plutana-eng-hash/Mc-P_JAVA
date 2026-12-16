@@ -3128,6 +3128,8 @@ jobs:
         run: python3 .github/scripts/controller_launcher_mouse.py
       - name: Fix SDL surface lifecycle for Quest 2 resume
         run: python3 .github/scripts/quest2_sdl_surface_fix.py
+      - name: Enable immersive fullscreen on Quest while Minecraft runs
+        run: python3 .github/scripts/quest_immersive_fullscreen.py
       - name: Patch launcher to import client version folders
         run: python3 .github/scripts/import_client_versions.py
       - name: Set up JDK 8 and 21
