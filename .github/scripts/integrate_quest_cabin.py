@@ -4,6 +4,7 @@ import json
 import math
 import struct
 import zlib
+import xml.etree.ElementTree as ET
 
 ROOT = Path(".")
 RUNTIME = ROOT / "runtime-source/app_pojavlauncher/src/main"
@@ -307,7 +308,7 @@ if "xmlns:horizonos=" not in m:
 if "uses-horizonos-sdk" not in m:
     m = m.replace(
         "<application",
-        '<horizonos:uses-horizonos-sdk horizonos:minSdkVersion="69" horizonos:targetSdkVersion="69" />\n    <uses-feature android:name="android.hardware.vr.headtracking" android:required="false" />\n    <application',
+        '<metavr:uses-metavr-sdk metavr:minSdkVersion="69" metavr:targetSdkVersion="207" />\n    <uses-feature android:name="android.hardware.vr.headtracking" android:required="false" />\n    <application',
         1
     )
 if "com.oculus.supportedDevices" not in m:
@@ -321,7 +322,33 @@ if "com.oculus.supportedDevices" not in m:
         '    <meta-data android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s" />\n        <activity android:name=".PltCabinVrActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="landscape" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" android:configChanges="screenSize|screenLayout|orientation|keyboardHidden|keyboard|navigation|uiMode">\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN" />\n                <category android:name="com.oculus.intent.category.VR" />\n                <category android:name="com.oculus.intent.category.DEFAULT" />\n                <category android:name="com.oculus.intent.category.VR_HOME_LAUNCHER" />\n            </intent-filter>\n        </activity>\n    </application>',
         1
     )
-manifest.write_text(m)
+
+# Mark the existing Minecraft game Activity as embeddable. Spatial SDK uses
+# the Android activity itself as the live 3D panel surface.
+ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+ET.register_namespace("metavr", "http://schemas.meta.com/metavr-sdk")
+ET.register_namespace("tools", "http://schemas.android.com/tools")
+root = ET.fromstring(m)
+android_ns = "{http://schemas.android.com/apk/res/android}"
+application = root.find("application")
+if application is None:
+    raise SystemExit("Runtime manifest has no application element.")
+for activity_node in application.findall("activity"):
+    activity_name = activity_node.get(android_ns + "name", "")
+    if activity_name.endswith("MainActivity"):
+        activity_node.set(android_ns + "allowEmbedded", "true")
+        activity_node.set(android_ns + "resizeableActivity", "true")
+if not any(node.get(android_ns + "name") == "com.oculus.vr.focusaware" for node in application.findall("meta-data")):
+    ET.SubElement(application, "meta-data", {
+        android_ns + "name": "com.oculus.vr.focusaware",
+        android_ns + "value": "true",
+    })
+if not any(node.get(android_ns + "name") == "libossdk.oculus.so" for node in application.findall("uses-native-library")):
+    ET.SubElement(application, "uses-native-library", {
+        android_ns + "name": "libossdk.oculus.so",
+        android_ns + "required": "false",
+    })
+manifest.write_text(ET.tostring(root, encoding="unicode"))
 
 print(f"Built Y23 Snowy Cabin Quest scene: {len(voxels)} source blocks, {len(indices)//6} visible quads, {len(glb)} byte GLB.")
 print("Added Meta Spatial SDK immersive activity and Minecraft activity-panel registration.")
