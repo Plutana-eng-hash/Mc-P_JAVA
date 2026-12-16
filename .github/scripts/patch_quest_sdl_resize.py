@@ -53,7 +53,7 @@ quest_patch = """
             Log.i(TAG, "Meta Quest detected: using bottom-layer TextureView for game composition");
         }
 """
-anchor = "        if(useSurfaceView){"
+anchor = "        if(useSurfaceView){\\n            SurfaceView surfaceView = new SurfaceView(getContext());"
 if text.count(anchor) != 1:
     raise SystemExit("Could not locate renderer selection point")
 text = text.replace(anchor, quest_patch + "\n" + anchor, 1)
