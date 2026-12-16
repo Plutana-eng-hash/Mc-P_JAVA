@@ -147,17 +147,19 @@ if "mPltHasFocus" not in adapter:
 fragment_file = root / "fragments/GamepadMapperFragment.java"
 fragment = fragment_file.read_text()
 old = "        buttonRecyclerView.requestFocus();"
-new = """        buttonRecyclerView.post(() -> {
-            RecyclerView.ViewHolder first = buttonRecyclerView.findViewHolderForAdapterPosition(0);
-            if (first != null) {
-                View target = first.itemView.findViewById(R.id.controller_mapper_default_view);
+new = """        buttonRecyclerView.addOnChildAttachStateChangeListener(new RecyclerView.OnChildAttachStateChangeListener() {
+            @Override public void onChildViewAttachedToWindow(View child) {
+                if (buttonRecyclerView.getChildAdapterPosition(child) != 0) return;
+                View target = child.findViewById(R.id.controller_mapper_default_view);
                 if (target != null) target.requestFocus();
-                else first.itemView.requestFocus();
+                else child.requestFocus();
+                buttonRecyclerView.removeOnChildAttachStateChangeListener(this);
             }
+            @Override public void onChildViewDetachedFromWindow(View child) { }
         });"""
 if old in fragment:
     fragment = fragment.replace(old, new, 1)
-elif "findViewHolderForAdapterPosition(0)" not in fragment:
+elif "addOnChildAttachStateChangeListener" not in fragment:
     raise SystemExit("Could not set initial controller mapper focus")
 fragment_file.write_text(fragment)
 
