@@ -56,7 +56,7 @@ quest_patch = """
 anchor = "        if(useSurfaceView){"
 if text.count(anchor) != 1:
     raise SystemExit("Could not locate renderer selection point")
-text = text.replace(anchor, quest_patch + "\\n" + anchor, 1)
+text = text.replace(anchor, quest_patch + "\n" + anchor, 1)
 
 old_texture = """            TextureView textureView = new TextureView(getContext());
             textureView.setOpaque(true);
@@ -72,8 +72,7 @@ if text.count(old_texture) != 1:
 text = text.replace(old_texture, new_texture, 1)
 
 old_add = "            ((ViewGroup)getParent()).addView(textureView);"
-new_add = """            if ((Build.MODEL + " " + Build.DEVICE + " " + Build.MANUFACTURER)
-                    .toLowerCase(java.util.Locale.ROOT).contains("quest")) {
+new_add = """            if (isMetaQuest) {
                 // Insert the game surface behind all control/overlay children.
                 ((ViewGroup)getParent()).addView(textureView, 0);
             } else {
