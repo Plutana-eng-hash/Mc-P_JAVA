@@ -335,7 +335,7 @@ main_activity = next(RUNTIME.rglob("MainActivity.java"), None)
 if main_activity is None:
     raise SystemExit("Could not find Amethyst MainActivity.java for Quest panel sizing patch.")
 main_source = main_activity.read_text()
-class_match = re.search(r"(public class MainActivity[^\\{]*\\{)", main_source)
+class_match = re.search(r"(public class MainActivity[^{]*\{)", main_source)
 if not class_match:
     raise SystemExit("Could not locate MainActivity class declaration.")
 embedded_fullscreen = '''
