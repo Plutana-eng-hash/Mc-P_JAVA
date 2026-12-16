@@ -370,7 +370,7 @@ if application is None:
     raise SystemExit("Runtime manifest has no application element.")
 for activity_node in application.findall("activity"):
     activity_name = activity_node.get(android_ns + "name", "")
-    if activity_name.endswith("MainActivity"):
+    if activity_name.endswith(("MainActivity", "LauncherActivity")):
         activity_node.set(android_ns + "allowEmbedded", "true")
         activity_node.set(android_ns + "resizeableActivity", "true")
         activity_node.set(android_ns + "exported", "true")
