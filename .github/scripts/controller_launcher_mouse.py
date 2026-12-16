@@ -83,6 +83,7 @@ public final class LauncherControllerMouse {
         float density = activity.getResources().getDisplayMetrics().density;
         mStep = 13f * density;
         mCursor = new CursorView(activity);
+        mCursor.setVisibility(View.INVISIBLE);
         mCursor.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         mCursor.setClickable(false);
         mCursor.setFocusable(false);
