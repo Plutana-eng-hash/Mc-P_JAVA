@@ -236,7 +236,7 @@ else:
 if re.search(r"(?m)^kotlin\.jvm\.target\.validation\.mode\s*=", props):
     props = re.sub(r"(?m)^kotlin\.jvm\.target\.validation\.mode\s*=.*$", "kotlin.jvm.target.validation.mode=ignore", props)
 else:
-    props += "kotlin.jvm.target.validation.mode=ignore\\n"
+    props += "kotlin.jvm.target.validation.mode=ignore\n"
 gradle_properties.write_text(props)
 
 ids = RUNTIME / "res/values/plt_quest_ids.xml"
