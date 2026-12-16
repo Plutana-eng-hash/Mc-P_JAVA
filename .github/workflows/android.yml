@@ -3127,7 +3127,10 @@ jobs:
       - name: Patch launcher to import client version folders
         run: python3 .github/scripts/import_client_versions.py
       - name: Build embedded Y23 Snowy Cabin Quest environment and Minecraft screen
-        run: python3 .github/scripts/integrate_quest_cabin.py
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 .github/scripts/integrate_quest_cabin.py 2>&1 | tee cabin-build.log
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
         with:
@@ -3183,8 +3186,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          if [ -f gradle-build.log ]; then
-            tail -n 120 gradle-build.log > gradle-failure.txt
+          if [ -f gradle-build.log ] || [ -f cabin-build.log ]; then
+            {
+              if [ -f cabin-build.log ]; then
+                echo "===== Cabin integration script output ====="
+                cat cabin-build.log
+              fi
+              if [ -f gradle-build.log ]; then
+                echo "===== Gradle build output and diagnostics ====="
+                tail -n 120 gradle-build.log
+              fi
+            } > gradle-failure.txt
             gh pr comment "$PR_NUMBER" --body-file gradle-failure.txt
           fi
       - name: Stage Plt-JAVA APK
