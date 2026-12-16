@@ -394,6 +394,10 @@ for activity_node in application.findall("activity"):
         activity_node.set(android_ns + "allowEmbedded", "true")
         activity_node.set(android_ns + "resizeableActivity", "true")
         activity_node.set(android_ns + "exported", "true")
+        if activity_name.endswith("MainActivity"):
+            # Embedded game panels must follow the panel's aspect ratio rather than
+            # locking the whole Android Activity to the headset's landscape display.
+            activity_node.attrib.pop(android_ns + "screenOrientation", None)
         # Meta Spatial hybrid apps identify embedded Android activities as 2D.
         has_2d_filter = any(
             any(category.get(android_ns + "name") == "com.oculus.intent.category.2D"
