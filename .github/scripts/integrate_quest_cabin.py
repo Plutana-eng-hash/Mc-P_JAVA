@@ -211,7 +211,7 @@ if "sourceCompatibility JavaVersion.VERSION_17" not in build:
 if "compilerOptions" not in build:
     build += "\nkotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }\n"
 # AGP 9 removed the android.kotlinOptions DSL; strip any inherited block.
-build = re.sub(r"(?m)^\\s*kotlinOptions\\s*\\{[^}]*\\}\\s*$", "", build)
+build = re.sub(r"(?m)^\s*kotlinOptions\s*\{[^}]*\}\s*$", "", build)
 gradle.write_text(build)
 
 ids = RUNTIME / "res/values/plt_quest_ids.xml"
