@@ -3126,6 +3126,8 @@ jobs:
         run: python3 .github/scripts/controller_cursor_focus.py
       - name: Add joystick mouse and X/A clicks to launcher settings
         run: python3 .github/scripts/controller_launcher_mouse.py
+      - name: Fix SDL surface lifecycle for Quest 2 resume
+        run: python3 .github/scripts/quest2_sdl_surface_fix.py
       - name: Patch launcher to import client version folders
         run: python3 .github/scripts/import_client_versions.py
       - name: Set up JDK 8 and 21
