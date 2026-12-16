@@ -199,7 +199,7 @@ if "minSdkVersion 32" not in build:
 # Spatial SDK inline classes target JVM 11. Keep legacy Amethyst Java at 8;
 # D8 supports mixed class-file levels, so relax Gradle target validation below.
 # AGP 9 removed the android.kotlinOptions DSL; strip any inherited block.
-build = re.sub(r"(?m)^\\s*kotlinOptions\\s*\\{[^}]*\\}\\s*$", "", build)
+build = re.sub(r"(?m)^\s*kotlinOptions\s*\{[^}]*\}\s*$", "", build)
 if "com.meta.spatial:meta-spatial-sdk-toolkit:0.15.0" not in build:
     deps = """dependencies {
     implementation 'com.meta.spatial:meta-spatial-sdk:0.15.0'
@@ -233,8 +233,8 @@ if re.search(r"(?m)^android\.builtInKotlin\s*=", props):
     props = re.sub(r"(?m)^android\.builtInKotlin\s*=.*$", "android.builtInKotlin=true", props)
 else:
     props += "\nandroid.builtInKotlin=true\n"
-if re.search(r"(?m)^kotlin\\.jvm\\.target\\.validation\\.mode\\s*=", props):
-    props = re.sub(r"(?m)^kotlin\\.jvm\\.target\\.validation\\.mode\\s*=.*$", "kotlin.jvm.target.validation.mode=ignore", props)
+if re.search(r"(?m)^kotlin\.jvm\.target\.validation\.mode\s*=", props):
+    props = re.sub(r"(?m)^kotlin\.jvm\.target\.validation\.mode\s*=.*$", "kotlin.jvm.target.validation.mode=ignore", props)
 else:
     props += "kotlin.jvm.target.validation.mode=ignore\\n"
 gradle_properties.write_text(props)
