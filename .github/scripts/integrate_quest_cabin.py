@@ -168,7 +168,7 @@ scene_assets.mkdir(parents=True, exist_ok=True)
 # A screen panel is placed inside the cabin scene; the Quest activity binds it
 # to Amethyst's existing Minecraft game Activity.
 composition = {
-    "nodes": [{"name": "Y23SnowyCabin", "asset": 0}],
+    "nodes": [{"name": "Y23SnowyCabin", "asset": 0, "rotation": [0.0, 0.351, 0.0, 0.936]}],
     "scenes": [{"name": "Y23 Snowy Cabin", "nodes": [0]}],
     "scene": 0,
     "assets": [{"name": "Y23 Snowy Cabin", "uri": "../plt-worlds/y23-snowy-cabin.glb"}],
@@ -272,7 +272,7 @@ class PltCabinVrActivity : AppSystemActivity() {
         Entity.create(
             listOf(
                 Panel(panelRegistrationId = R.id.plt_quest_game_screen),
-                Transform(Pose(Vector3(0.0f, 1.55f, -2.6f))),
+                Transform(Pose(Vector3(0.0f, 1.55f, 2.6f))),
                 Visible(true)
             )
         )
