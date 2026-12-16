@@ -215,10 +215,10 @@ gradle.write_text(build)
 
 # Meta Spatial's toolkit contains inline JVM 11 bytecode. Keep the legacy
 # Amethyst Java sources at Java 8, but compile the new Kotlin activity to 11.
+build = build.replace("targetCompatibility JavaVersion.VERSION_1_8", "targetCompatibility JavaVersion.VERSION_11")
 kotlin_target = """
-tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile).configureEach {
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
     compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
-    jvmTargetValidationMode.set(org.jetbrains.kotlin.gradle.dsl.jvm.JvmTargetValidationMode.IGNORE)
 }
 """
 if "JvmTarget.JVM_11" not in build:
@@ -234,10 +234,6 @@ if re.search(r"(?m)^android\.builtInKotlin\s*=", props):
     props = re.sub(r"(?m)^android\.builtInKotlin\s*=.*$", "android.builtInKotlin=true", props)
 else:
     props += "\nandroid.builtInKotlin=true\n"
-if re.search(r"(?m)^kotlin\.jvm\.target\.validation\.mode\s*=", props):
-    props = re.sub(r"(?m)^kotlin\.jvm\.target\.validation\.mode\s*=.*$", "kotlin.jvm.target.validation.mode=ignore", props)
-else:
-    props += "kotlin.jvm.target.validation.mode=ignore\n"
 gradle_properties.write_text(props)
 
 ids = RUNTIME / "res/values/plt_quest_ids.xml"
