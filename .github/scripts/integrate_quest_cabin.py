@@ -315,8 +315,9 @@ class PltCabinVrActivity : AppSystemActivity() {
         IntentPanelRegistration(
             registrationId = R.id.plt_quest_game_screen,
             intentCreator = {
-                Intent(this, LauncherActivity::class.java).apply {
+                Intent(this, MainActivity::class.java).apply {
                     action = Intent.ACTION_MAIN
+                    putExtra("plt_embedded_panel", true)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             },
@@ -327,6 +328,29 @@ class PltCabinVrActivity : AppSystemActivity() {
     )
 }
 ''')
+
+# Run the real Minecraft renderer Activity inside the Quest panel. The launcher
+# Activity only displays menus, so embedding it leaves the panel without gameplay.
+main_activity = next(RUNTIME.rglob("MainActivity.java"), None)
+if main_activity is None:
+    raise SystemExit("Could not find Amethyst MainActivity.java for Quest panel sizing patch.")
+main_source = main_activity.read_text()
+class_match = re.search(r"(public class MainActivity[^\\{]*\\{)", main_source)
+if not class_match:
+    raise SystemExit("Could not locate MainActivity class declaration.")
+embedded_fullscreen = '''
+    // In the Quest cabin this Activity is hosted as a resizable Spatial panel.
+    // Do not force phone-style immersive fullscreen over the panel's own bounds.
+    @Override
+    public boolean setFullscreen() {
+        return !getIntent().getBooleanExtra("plt_embedded_panel", false);
+    }
+
+'''
+if "plt_embedded_panel" not in main_source:
+    pos = class_match.end()
+    main_source = main_source[:pos] + embedded_fullscreen + main_source[pos:]
+main_activity.write_text(main_source)
 
 manifest = RUNTIME / "AndroidManifest.xml"
 m = manifest.read_text()
