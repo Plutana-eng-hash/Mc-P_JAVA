@@ -193,7 +193,7 @@ composition = {
 
 # Add the Spatial SDK to the existing Amethyst runtime without replacing its
 # Java/LWJGL implementation or its normal Android launcher.
-gradle = RUNTIME.parent / "build.gradle"
+gradle = RUNTIME.parents[1] / "build.gradle"
 build = gradle.read_text()
 if "org.jetbrains.kotlin.android" not in build:
     build = build.replace(
@@ -209,6 +209,8 @@ dependencies {
     implementation 'com.meta.spatial:meta-spatial-sdk-vr:0.15.0'
 }
 """
+if "minSdkVersion 34" not in build:
+    build = build.replace("minSdkVersion 21", "minSdkVersion 34", 1)
 if "sourceCompatibility JavaVersion.VERSION_17" not in build:
     build = build.replace(
         "sourceCompatibility JavaVersion.VERSION_1_8",
@@ -218,7 +220,16 @@ if "sourceCompatibility JavaVersion.VERSION_17" not in build:
         "targetCompatibility JavaVersion.VERSION_17"
     )
 if "kotlinOptions" not in build:
-    build += "\nkotlinOptions { jvmTarget = '17' }\n"
+    marker = "\nafterEvaluate {"
+    if marker not in build:
+        raise SystemExit("Could not locate android block end for Kotlin JVM target.")
+    marker_at = build.index(marker)
+    before, after = build[:marker_at], build[marker_at:]
+    close_at = before.rfind("}")
+    if close_at < 0:
+        raise SystemExit("Could not locate android block closing brace.")
+    before = before[:close_at] + "\n    kotlinOptions { jvmTarget = '17' }\n" + before[close_at:]
+    build = before + after
 gradle.write_text(build)
 
 ids = RUNTIME / "res/values/plt_quest_ids.xml"
@@ -299,7 +310,7 @@ if "xmlns:horizonos=" not in m:
 if "uses-horizonos-sdk" not in m:
     m = m.replace(
         "<application",
-        '<horizonos:uses-horizonos-sdk horizonos:minSdkVersion="69" horizonos:targetSdkVersion="69" />\\n    <uses-feature android:name="android.hardware.vr.headtracking" android:required="false" />\\n    <application',
+        '<horizonos:uses-horizonos-sdk horizonos:minSdkVersion="69" horizonos:targetSdkVersion="69" />\\n    <uses-feature android:name="android.hardware.vr.headtracking" android:required="false" />\n    <application',
         1
     )
 if "com.oculus.supportedDevices" not in m:
