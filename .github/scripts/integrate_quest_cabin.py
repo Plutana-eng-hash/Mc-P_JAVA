@@ -186,7 +186,7 @@ build = gradle.read_text()
 if "org.jetbrains.kotlin.android" not in build:
     build = build.replace(
         "plugins {\n    id 'com.android.application' version '9.3.1'\n}",
-        "plugins {\n    id 'com.android.application' version '9.3.1'\n    id 'org.jetbrains.kotlin.android' version '2.2.0'\n}",
+        "plugins {\n    id 'com.android.application' version '9.3.1'\n    id 'org.jetbrains.kotlin.android'\n}",
         1
     )
 if "com.meta.spatial:meta-spatial-sdk-toolkit:0.15.0" not in build:
