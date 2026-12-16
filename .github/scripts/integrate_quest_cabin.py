@@ -194,6 +194,7 @@ dependencies {
     implementation 'com.meta.spatial:meta-spatial-sdk:0.15.0'
     implementation 'com.meta.spatial:meta-spatial-sdk-toolkit:0.15.0'
     implementation 'com.meta.spatial:meta-spatial-sdk-vr:0.15.0'
+    implementation 'com.meta.spatial:meta-spatial-sdk-isdk:0.15.0'
 }
 """
 if "minSdkVersion 34" not in build:
