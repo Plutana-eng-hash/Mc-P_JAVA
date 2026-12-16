@@ -11,9 +11,9 @@ supported = '''        <meta-data
             android:value="quest2|questpro|quest3|quest3s" />
 '''
 if 'android:name="com.oculus.supportedDevices"' not in manifest:
-    anchor = '    <application\n'
+    anchor = '        android:theme="@style/AppTheme">\n'
     if manifest.count(anchor) != 1:
-        raise SystemExit("Quest panel patch: application manifest anchor missing")
+        raise SystemExit("Quest panel patch: completed application tag anchor missing")
     manifest = manifest.replace(anchor, anchor + supported, 1)
 
 layout = '''            <layout
