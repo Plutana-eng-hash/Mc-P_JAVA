@@ -218,10 +218,10 @@ gradle.write_text(build)
 build = build.replace("targetCompatibility JavaVersion.VERSION_1_8", "targetCompatibility JavaVersion.VERSION_11")
 kotlin_target = """
 tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
-    compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
+    compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
 }
 """
-if "JvmTarget.JVM_1_8" not in build:
+if "JvmTarget.JVM_11" not in build:
     build += kotlin_target
     gradle.write_text(build)
 
