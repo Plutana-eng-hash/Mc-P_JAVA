@@ -358,6 +358,24 @@ for activity_node in application.findall("activity"):
     if activity_name.endswith("MainActivity"):
         activity_node.set(android_ns + "allowEmbedded", "true")
         activity_node.set(android_ns + "resizeableActivity", "true")
+        activity_node.set(android_ns + "exported", "true")
+        # Meta Spatial hybrid apps identify embedded Android activities as 2D.
+        has_2d_filter = any(
+            any(category.get(android_ns + "name") == "com.oculus.intent.category.2D"
+                for category in intent_filter.findall("category"))
+            for intent_filter in activity_node.findall("intent-filter")
+        )
+        if not has_2d_filter:
+            panel_filter = ET.SubElement(activity_node, "intent-filter")
+            ET.SubElement(panel_filter, "action", {
+                android_ns + "name": "android.intent.action.MAIN"
+            })
+            ET.SubElement(panel_filter, "category", {
+                android_ns + "name": "android.intent.category.DEFAULT"
+            })
+            ET.SubElement(panel_filter, "category", {
+                android_ns + "name": "com.oculus.intent.category.2D"
+            })
 if not any(node.get(android_ns + "name") == "com.oculus.vr.focusaware" for node in application.findall("meta-data")):
     ET.SubElement(application, "meta-data", {
         android_ns + "name": "com.oculus.vr.focusaware",
