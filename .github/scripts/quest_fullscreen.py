@@ -1,4 +1,5 @@
 from pathlib import Path
+import xml.etree.ElementTree as ET
 
 manifest_file = Path("runtime-source/app_pojavlauncher/src/main/AndroidManifest.xml")
 manifest = manifest_file.read_text()
@@ -37,6 +38,11 @@ for activity in (".TestStorageActivity", ".LauncherActivity", ".MainActivity"):
     elif activity_end >= 0:
         if 'android:defaultWidth="1600dp"' not in manifest[activity_start:activity_end]:
             manifest = manifest[:activity_end] + layout + manifest[activity_end:]
+
+try:
+    ET.fromstring(manifest)
+except ET.ParseError as error:
+    raise SystemExit("Quest panel patch produced invalid AndroidManifest.xml: " + str(error))
 
 manifest_file.write_text(manifest)
 print("Meta Quest large-panel sizing applied to launcher and Minecraft activities")
