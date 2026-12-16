@@ -318,9 +318,8 @@ class PltCabinVrActivity : AppSystemActivity() {
         IntentPanelRegistration(
             registrationId = R.id.plt_quest_game_screen,
             intentCreator = {
-                Intent(this, MainActivity::class.java).apply {
+                Intent(this, LauncherActivity::class.java).apply {
                     action = Intent.ACTION_MAIN
-                    putExtra(MainActivity.INTENT_MINECRAFT_VERSION, "1.16.5")
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             },
