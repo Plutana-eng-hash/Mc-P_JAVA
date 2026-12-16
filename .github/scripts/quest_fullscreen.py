@@ -21,23 +21,21 @@ layout = '''            <layout
                 android:defaultWidth="1600dp"
                 android:defaultHeight="960dp" />
 '''
+import re
+
 for activity in (".TestStorageActivity", ".LauncherActivity", ".MainActivity"):
-    start = manifest.find('android:name="' + activity + '"')
-    if start < 0:
+    pattern = re.compile(r'<activity\b(?=[^>]*android:name="' + re.escape(activity) + r'")[^>]*?/?>')
+    match = pattern.search(manifest)
+    if match is None:
         raise SystemExit("Quest panel patch: activity missing: " + activity)
-    activity_start = manifest.rfind("        <activity", 0, start)
-    activity_end = manifest.find("</activity>", start)
-    self_closing_end = manifest.find("/>", start)
-    if self_closing_end >= 0 and (activity_end < 0 or self_closing_end < activity_end):
-        # Convert self-closing activities to a normal activity element so the
-        # Quest window layout declaration can be nested inside it.
-        tag_end = self_closing_end + 2
-        tag = manifest[activity_start:tag_end]
-        tag = tag[:-2].rstrip() + ">\n" + layout + "        </activity>"
-        manifest = manifest[:activity_start] + tag + manifest[tag_end:]
-    elif activity_end >= 0:
-        if 'android:defaultWidth="1600dp"' not in manifest[activity_start:activity_end]:
-            manifest = manifest[:activity_end] + layout + manifest[activity_end:]
+    tag = match.group(0)
+    if 'android:defaultWidth="1600dp"' in manifest[match.end():match.end() + 200]:
+        continue
+    if tag.endswith("/>"):
+        replacement = tag[:-2].rstrip() + ">\n" + layout + "        </activity>"
+    else:
+        replacement = tag + "\n" + layout.rstrip()
+    manifest = manifest[:match.start()] + replacement + manifest[match.end():]
 
 try:
     ET.fromstring(manifest)
