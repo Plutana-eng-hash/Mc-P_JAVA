@@ -183,21 +183,6 @@ composition = {
 # Java/LWJGL implementation or its normal Android launcher.
 gradle = RUNTIME.parents[1] / "build.gradle"
 build = gradle.read_text()
-if "org.jetbrains.kotlin.android" not in build:
-    build = build.replace(
-        "plugins {\n    id 'com.android.application' version '9.3.1'\n}",
-        "plugins {\n    id 'com.android.application' version '9.3.1'\n    id 'org.jetbrains.kotlin.android'\n}",
-        1
-    )
-if "com.meta.spatial:meta-spatial-sdk-toolkit:0.15.0" not in build:
-    build += """
-dependencies {
-    implementation 'com.meta.spatial:meta-spatial-sdk:0.15.0'
-    implementation 'com.meta.spatial:meta-spatial-sdk-toolkit:0.15.0'
-    implementation 'com.meta.spatial:meta-spatial-sdk-vr:0.15.0'
-    implementation 'com.meta.spatial:meta-spatial-sdk-isdk:0.15.0'
-}
-"""
 if "minSdkVersion 34" not in build:
     build = build.replace("minSdkVersion 21", "minSdkVersion 34", 1)
 if "sourceCompatibility JavaVersion.VERSION_17" not in build:
@@ -213,6 +198,16 @@ if "compilerOptions" not in build:
 # AGP 9 removed the android.kotlinOptions DSL; strip any inherited block.
 build = re.sub(r"(?m)^\s*kotlinOptions\s*\{[^}]*\}\s*$", "", build)
 gradle.write_text(build)
+
+# AGP 9.3.1 has built-in Kotlin support. Enable it rather than applying the
+# incompatible external kotlin-android plugin to this runtime.
+gradle_properties = ROOT / "runtime-source/gradle.properties"
+props = gradle_properties.read_text() if gradle_properties.exists() else ""
+if re.search(r"(?m)^android\\.builtInKotlin\\s*=", props):
+    props = re.sub(r"(?m)^android\\.builtInKotlin\\s*=.*$", "android.builtInKotlin=true", props)
+else:
+    props += "\\nandroid.builtInKotlin=true\\n"
+gradle_properties.write_text(props)
 
 ids = RUNTIME / "res/values/plt_quest_ids.xml"
 ids.write_text("""<?xml version="1.0" encoding="utf-8"?>
