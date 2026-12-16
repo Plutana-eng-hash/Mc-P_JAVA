@@ -168,22 +168,8 @@ scene_assets.mkdir(parents=True, exist_ok=True)
 # A screen panel is placed inside the cabin scene; the Quest activity binds it
 # to Amethyst's existing Minecraft game Activity.
 composition = {
-    "nodes": [
-        {
-            "name": "MinecraftScreen",
-            "translation": [0.0, 1.55, -2.6],
-            "extras": {"meta_spatial": {"components": {
-                "com.meta.aether.toolkit.Panel": {
-                    "panel": {"value": "@id/plt_quest_game_screen", "type": "String", "keyString": "panel"}
-                },
-                "com.meta.aether.toolkit.PanelDimensions": {
-                    "dimensions": {"keyString": "dimensions", "type": "Vector2", "value": [3.4, 1.91]}
-                }
-            }, "version": 1}}
-        },
-        {"name": "Y23SnowyCabin", "asset": 0}
-    ],
-    "scenes": [{"name": "Y23 Snowy Cabin", "nodes": [1, 0]}],
+    "nodes": [{"name": "Y23SnowyCabin", "asset": 0}],
+    "scenes": [{"name": "Y23 Snowy Cabin", "nodes": [0]}],
     "scene": 0,
     "assets": [{"name": "Y23 Snowy Cabin", "uri": "../plt-worlds/y23-snowy-cabin.glb"}],
     "asset": {"experience": False, "copyright": "", "version": "2.0",
@@ -244,12 +230,16 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import com.meta.spatial.core.Entity
+import com.meta.spatial.core.Pose
 import com.meta.spatial.core.SpatialFeature
 import com.meta.spatial.core.Vector3
 import com.meta.spatial.runtime.ReferenceSpace
 import com.meta.spatial.toolkit.AppSystemActivity
 import com.meta.spatial.toolkit.IntentPanelRegistration
 import com.meta.spatial.toolkit.PanelRegistration
+import com.meta.spatial.toolkit.Panel
+import com.meta.spatial.toolkit.Transform
+import com.meta.spatial.toolkit.Visible
 import com.meta.spatial.toolkit.QuadShapeOptions
 import com.meta.spatial.toolkit.UIPanelSettings
 import com.meta.spatial.vr.VRFeature
@@ -279,6 +269,13 @@ class PltCabinVrActivity : AppSystemActivity() {
         )
         scene.setViewOrigin(0.0f, 1.6f, 0.0f, 0.0f)
         scene.enableHolePunching(true)
+        Entity.create(
+            listOf(
+                Panel(panelRegistrationId = R.id.plt_quest_game_screen),
+                Transform(Pose(Vector3(0.0f, 1.55f, -2.6f))),
+                Visible(true)
+            )
+        )
     }
 
     override fun registerPanels(): List<PanelRegistration> = listOf(
