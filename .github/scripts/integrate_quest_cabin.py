@@ -216,8 +216,9 @@ gradle.write_text(build)
 # Meta Spatial's toolkit contains inline JVM 11 bytecode. Keep the legacy
 # Amethyst Java sources at Java 8, but compile the new Kotlin activity to 11.
 kotlin_target = """
-tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile).configureEach {
     compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+    jvmTargetValidationMode.set(org.jetbrains.kotlin.gradle.dsl.jvm.JvmTargetValidationMode.IGNORE)
 }
 """
 if "JvmTarget.JVM_11" not in build:
