@@ -31,6 +31,14 @@ public class MainActivity extends Activity {
     private ProgressBar progress;
     private int memoryMb = 2048;
     private String filter = "release";
+    private Spinner presetSpinner, prioritySpinner;
+    private TextView deviceInfo, performanceSummary, memoryLabel;
+    private SeekBar memoryBar, renderDistanceBar, particleBar;
+    private CheckBox fastBox, cloudBox, smoothBox, animationBox;
+    private int totalRamMb = 2048, cpuCores = 2, maxMemoryMb = 2048;
+    private int renderDistance = 8, particleLevel = 1;
+    private String performancePreset = "Balanced", performancePriority = "Balanced";
+    private boolean fastGraphics = true, clouds = false, smoothLighting = false, reducedAnimations = true;
     private static final int REQUEST_IMPORT_FOLDER = 4107;
 
     @Override public void onCreate(Bundle state) {
@@ -91,15 +99,80 @@ public class MainActivity extends Activity {
         installed = text("INSTALLED CLIENTS\nNone yet",13,Color.WHITE); root.addView(installed);
         root.addView(gap(18));
 
-        TextView settings = text("PERFORMANCE",12,Color.LTGRAY); root.addView(settings);
-        TextView mem = text("Memory allocation: 2048 MB",14,Color.WHITE); root.addView(mem);
-        SeekBar memory = new SeekBar(this); memory.setMax(6); memory.setProgress(Math.max(0,Math.min(6,(memoryMb-1024)/512)));
-        memory.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar s,int p,boolean u) { memoryMb=1024+(p*512); mem.setText("Memory allocation: "+memoryMb+" MB"); }
-            public void onStartTrackingTouch(SeekBar s) {}
-            public void onStopTrackingTouch(SeekBar s) { getPreferences(0).edit().putInt("memory",memoryMb).apply(); }
+        TextView settings = text("PERFORMANCE ENHANCER",14,Color.WHITE);
+        settings.setTypeface(null,Typeface.BOLD); root.addView(settings);
+        deviceInfo = text("Detecting device hardware…",12,Color.LTGRAY); root.addView(deviceInfo);
+        performanceSummary = text("Choose a preset or let Plt-JAVA recommend settings.",12,Color.rgb(150,205,255));
+        root.addView(performanceSummary); root.addView(gap(8));
+
+        root.addView(text("PERFORMANCE PRESET",12,Color.LTGRAY));
+        presetSpinner = new Spinner(this);
+        String[] presets={"Low-End Device","Balanced","High FPS","Visual Quality"};
+        ArrayAdapter<String> presetAdapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,presets);
+        presetAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        presetSpinner.setAdapter(presetAdapter);
+        root.addView(presetSpinner,new LinearLayout.LayoutParams(-1,dp(48)));
+        presetSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onNothingSelected(android.widget.AdapterView<?> p) {}
+            public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id) {
+                performancePreset=presets[pos]; applyPreset(performancePreset,true);
+            }
         });
-        root.addView(memory);
+        root.addView(gap(6));
+
+        root.addView(text("OPTIMIZATION PRIORITY",12,Color.LTGRAY));
+        prioritySpinner = new Spinner(this);
+        String[] priorities={"FPS Priority","Balanced","Visual Quality"};
+        ArrayAdapter<String> priorityAdapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,priorities);
+        priorityAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        prioritySpinner.setAdapter(priorityAdapter);
+        root.addView(prioritySpinner,new LinearLayout.LayoutParams(-1,dp(48)));
+        prioritySpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onNothingSelected(android.widget.AdapterView<?> p) {}
+            public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id) {
+                performancePriority=priorities[pos]; applyPriority(); savePerformanceSettings();
+            }
+        });
+        Button autoBest=button("AUTO SET BEST FOR THIS DEVICE");
+        autoBest.setOnClickListener(v -> autoSetBest()); root.addView(autoBest);
+        root.addView(gap(8));
+
+        memoryLabel=text("Java memory allocation: "+memoryMb+" MB",14,Color.WHITE); root.addView(memoryLabel);
+        memoryBar=new SeekBar(this); memoryBar.setMax(14);
+        memoryBar.setProgress(Math.max(0,Math.min(14,(memoryMb-512)/256)));
+        memoryBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar bar,int p,boolean user) {
+                memoryMb=512+p*256; memoryLabel.setText("Java memory allocation: "+memoryMb+" MB");
+            }
+            public void onStartTrackingTouch(SeekBar bar) {}
+            public void onStopTrackingTouch(SeekBar bar) { savePerformanceSettings(); }
+        });
+        root.addView(memoryBar);
+        root.addView(text("Render distance: 2–16 chunks",12,Color.LTGRAY));
+        renderDistanceBar=new SeekBar(this); renderDistanceBar.setMax(14);
+        renderDistanceBar.setProgress(6);
+        renderDistanceBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar bar,int p,boolean user) { renderDistance=2+p; }
+            public void onStartTrackingTouch(SeekBar bar) {}
+            public void onStopTrackingTouch(SeekBar bar) { savePerformanceSettings(); }
+        });
+        root.addView(renderDistanceBar);
+        root.addView(text("Particle density: Minimal / Decreased / All",12,Color.LTGRAY));
+        particleBar=new SeekBar(this); particleBar.setMax(2); particleBar.setProgress(0);
+        particleBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar bar,int p,boolean user) { particleLevel=p; }
+            public void onStartTrackingTouch(SeekBar bar) {}
+            public void onStopTrackingTouch(SeekBar bar) { savePerformanceSettings(); }
+        });
+        root.addView(particleBar);
+        fastBox=check("Fast graphics",fastGraphics); fastBox.setOnCheckedChangeListener((v,c)->{fastGraphics=c;savePerformanceSettings();}); root.addView(fastBox);
+        cloudBox=check("Clouds",clouds); cloudBox.setOnCheckedChangeListener((v,c)->{clouds=c;savePerformanceSettings();}); root.addView(cloudBox);
+        smoothBox=check("Smooth lighting",smoothLighting); smoothBox.setOnCheckedChangeListener((v,c)->{smoothLighting=c;savePerformanceSettings();}); root.addView(smoothBox);
+        animationBox=check("Reduce launcher animations / background work",reducedAnimations);
+        animationBox.setOnCheckedChangeListener((v,c)->{reducedAnimations=c;savePerformanceSettings();}); root.addView(animationBox);
+        Button resetPerf=button("RESET PERFORMANCE SETTINGS");
+        resetPerf.setOnClickListener(v -> { performancePreset="Balanced"; applyPreset("Balanced",false); savePerformanceSettings(); });
+        root.addView(resetPerf);
         root.addView(gap(12));
 
         TextView controlsTitle=text("TOUCH CONTROLS",12,Color.LTGRAY); root.addView(controlsTitle);
@@ -116,7 +189,7 @@ public class MainActivity extends Activity {
         root.addView(warning); root.addView(gap(14));
 
         TextView logTitle=text("DEBUG TERMINAL",12,Color.LTGRAY); root.addView(logTitle);
-        log=text("Plt-JAVA initialized.\n"); log.setTextColor(Color.rgb(120,220,160)); log.setTextSize(11);
+        log=text("Plt-JAVA initialized.\n",11,Color.WHITE); log.setTextColor(Color.rgb(120,220,160)); log.setTextSize(11);
         log.setTypeface(Typeface.MONOSPACE); log.setBackgroundColor(Color.rgb(5,8,13)); log.setPadding(dp(10),dp(10),dp(10),dp(10)); root.addView(log);
         Button refresh=button("REFRESH VERSION LIST"); refresh.setOnClickListener(v -> fetchVersions()); root.addView(refresh);
     }
@@ -128,11 +201,108 @@ public class MainActivity extends Activity {
     private void loadSaved() {
         android.content.SharedPreferences p=getPreferences(0);
         username.setText(p.getString("username","Player"));
-        memoryMb=p.getInt("memory",2048);
+        detectDevice();
+        performancePreset=p.getString("performance_preset","Balanced");
+        performancePriority=p.getString("performance_priority","Balanced");
+        memoryMb=p.getInt("memory",Math.min(2048,maxMemoryMb));
+        renderDistance=p.getInt("render_distance",8);
+        particleLevel=p.getInt("particle_level",1);
+        fastGraphics=p.getBoolean("fast_graphics",true);
+        clouds=p.getBoolean("clouds",false);
+        smoothLighting=p.getBoolean("smooth_lighting",false);
+        reducedAnimations=p.getBoolean("reduced_animations",true);
+        if(memoryLabel!=null) memoryLabel.setText("Java memory allocation: "+memoryMb+" MB");
+        if(memoryBar!=null) memoryBar.setProgress(Math.max(0,Math.min(14,(memoryMb-512)/256)));
+        if(renderDistanceBar!=null) renderDistanceBar.setProgress(Math.max(0,Math.min(14,renderDistance-2)));
+        if(particleBar!=null) particleBar.setProgress(particleLevel);
+        if(fastBox!=null) fastBox.setChecked(fastGraphics);
+        if(cloudBox!=null) cloudBox.setChecked(clouds);
+        if(smoothBox!=null) smoothBox.setChecked(smoothLighting);
+        if(animationBox!=null) animationBox.setChecked(reducedAnimations);
+        if(presetSpinner!=null) presetSpinner.setSelection(Math.max(0,Arrays.asList("Low-End Device","Balanced","High FPS","Visual Quality").indexOf(performancePreset)));
+        if(prioritySpinner!=null) prioritySpinner.setSelection(Math.max(0,Arrays.asList("FPS Priority","Balanced","Visual Quality").indexOf(performancePriority)));
+        if(deviceInfo!=null) deviceInfo.setText(deviceDescription());
+        if(performanceSummary!=null) performanceSummary.setText("Saved preset: "+performancePreset+" • "+performancePriority);
     }
     @Override protected void onPause() {
         super.onPause();
         if(username!=null) getPreferences(0).edit().putString("username",username.getText().toString().trim()).putInt("memory",memoryMb).apply();
+        savePerformanceSettings();
+    }
+    private CheckBox check(String label,boolean checked) {
+        CheckBox box=new CheckBox(this); box.setText(label); box.setTextColor(Color.WHITE); box.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(150,190,225))); box.setChecked(checked); return box;
+    }
+    private void detectDevice() {
+        try {
+            android.app.ActivityManager am=(android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE);
+            android.app.ActivityManager.MemoryInfo info=new android.app.ActivityManager.MemoryInfo();
+            if(am!=null) am.getMemoryInfo(info);
+            totalRamMb=(int)Math.max(512,info.totalMem/(1024L*1024L));
+        } catch(Exception ignored) { totalRamMb=2048; }
+        cpuCores=Math.max(1,Runtime.getRuntime().availableProcessors());
+        int reserve=Math.max(384,(int)(totalRamMb*0.35f));
+        maxMemoryMb=Math.max(512,Math.min(4096,totalRamMb-reserve));
+        maxMemoryMb=(maxMemoryMb/256)*256;
+        if(deviceInfo!=null) deviceInfo.setText(deviceDescription());
+    }
+    private String deviceDescription() {
+        return "Detected device: "+(totalRamMb/1024f)+" GB RAM • "+cpuCores+" CPU cores • safe Java heap up to "+maxMemoryMb+" MB";
+    }
+    private void autoSetBest() {
+        detectDevice();
+        String best=(totalRamMb<3000 || cpuCores<=4)?"Low-End Device":(totalRamMb>=6000 && cpuCores>=8)?"High FPS":"Balanced";
+        performancePreset=best;
+        applyPreset(best,false);
+        savePerformanceSettings();
+        if(performanceSummary!=null) performanceSummary.setText("Auto selected "+best+" for detected hardware.");
+        Toast.makeText(this,"Best preset applied: "+best,Toast.LENGTH_SHORT).show();
+    }
+    private void applyPreset(String preset,boolean save) {
+        int desiredMemory;
+        if("Low-End Device".equals(preset)) {
+            desiredMemory=Math.min(maxMemoryMb,Math.max(512,Math.min(1024,totalRamMb/3)));
+            renderDistance=4; particleLevel=0; fastGraphics=true; clouds=false; smoothLighting=false; reducedAnimations=true;
+        } else if("High FPS".equals(preset)) {
+            desiredMemory=Math.min(maxMemoryMb,Math.max(1024,Math.min(3072,totalRamMb/2)));
+            renderDistance=8; particleLevel=0; fastGraphics=true; clouds=false; smoothLighting=false; reducedAnimations=true;
+        } else if("Visual Quality".equals(preset)) {
+            desiredMemory=Math.min(maxMemoryMb,Math.max(1024,Math.min(4096,totalRamMb/2)));
+            renderDistance=12; particleLevel=2; fastGraphics=false; clouds=true; smoothLighting=true; reducedAnimations=false;
+        } else {
+            desiredMemory=Math.min(maxMemoryMb,Math.max(768,Math.min(2048,totalRamMb*2/5)));
+            renderDistance=8; particleLevel=1; fastGraphics=true; clouds=false; smoothLighting=true; reducedAnimations=true;
+        }
+        memoryMb=Math.max(512,desiredMemory);
+        if(memoryLabel!=null) memoryLabel.setText("Java memory allocation: "+memoryMb+" MB");
+        if(memoryBar!=null) memoryBar.setProgress(Math.max(0,Math.min(14,(memoryMb-512)/256)));
+        if(renderDistanceBar!=null) renderDistanceBar.setProgress(Math.max(0,Math.min(14,renderDistance-2)));
+        if(particleBar!=null) particleBar.setProgress(particleLevel);
+        if(fastBox!=null) fastBox.setChecked(fastGraphics);
+        if(cloudBox!=null) cloudBox.setChecked(clouds);
+        if(smoothBox!=null) smoothBox.setChecked(smoothLighting);
+        if(animationBox!=null) animationBox.setChecked(reducedAnimations);
+        if(performanceSummary!=null) performanceSummary.setText(preset+" preset • "+renderDistance+" chunk render distance target");
+        if(save) savePerformanceSettings();
+    }
+    private void applyPriority() {
+        if("FPS Priority".equals(performancePriority)) {
+            renderDistance=Math.min(renderDistance,6); particleLevel=0; fastGraphics=true; clouds=false; smoothLighting=false;
+        } else if("Visual Quality".equals(performancePriority)) {
+            renderDistance=Math.max(renderDistance,10); particleLevel=2; fastGraphics=false; clouds=true; smoothLighting=true;
+        }
+        if(renderDistanceBar!=null) renderDistanceBar.setProgress(Math.max(0,Math.min(14,renderDistance-2)));
+        if(particleBar!=null) particleBar.setProgress(particleLevel);
+        if(fastBox!=null) fastBox.setChecked(fastGraphics);
+        if(cloudBox!=null) cloudBox.setChecked(clouds);
+        if(smoothBox!=null) smoothBox.setChecked(smoothLighting);
+    }
+    private void savePerformanceSettings() {
+        if(getPreferences(0)==null) return;
+        getPreferences(0).edit().putInt("memory",memoryMb).putString("performance_preset",performancePreset)
+            .putString("performance_priority",performancePriority).putInt("render_distance",renderDistance)
+            .putInt("particle_level",particleLevel).putBoolean("fast_graphics",fastGraphics)
+            .putBoolean("clouds",clouds).putBoolean("smooth_lighting",smoothLighting)
+            .putBoolean("reduced_animations",reducedAnimations).apply();
     }
     private void say(String s) {
         runOnUiThread(() -> { status.setText(s); if(log!=null) log.append("\n"+s); });
@@ -241,10 +411,12 @@ public class MainActivity extends Activity {
             copyUriToFile(jarUri,new File(dir,"client.jar"));
             copyUriToFile(jsonUri,new File(dir,"version.json"));
             final String importedId=id;
+            final String importedJarName=jarName;
+            final String importedJsonName=jsonName;
             runOnUiThread(() -> {
                 progress.setProgress(100); progress.setVisibility(View.GONE);
                 addImportedVersions(); filter="imported"; updateVersions(); refreshInstalled();
-                say("Imported "+importedId+" successfully ("+jarName+" + "+jsonName+").");
+                say("Imported "+importedId+" successfully ("+importedJarName+" + "+importedJsonName+").");
                 new AlertDialog.Builder(this).setTitle("Client imported")
                     .setMessage(importedId+" was added to the IMPORTED version list. Both files are saved in Plt-JAVA's private version storage.")
                     .setPositiveButton("OK",null).show();
