@@ -411,10 +411,12 @@ public class MainActivity extends Activity {
             copyUriToFile(jarUri,new File(dir,"client.jar"));
             copyUriToFile(jsonUri,new File(dir,"version.json"));
             final String importedId=id;
+            final String importedJarName=jarName;
+            final String importedJsonName=jsonName;
             runOnUiThread(() -> {
                 progress.setProgress(100); progress.setVisibility(View.GONE);
                 addImportedVersions(); filter="imported"; updateVersions(); refreshInstalled();
-                say("Imported "+importedId+" successfully ("+jarName+" + "+jsonName+").");
+                say("Imported "+importedId+" successfully ("+importedJarName+" + "+importedJsonName+").");
                 new AlertDialog.Builder(this).setTitle("Client imported")
                     .setMessage(importedId+" was added to the IMPORTED version list. Both files are saved in Plt-JAVA's private version storage.")
                     .setPositiveButton("OK",null).show();
