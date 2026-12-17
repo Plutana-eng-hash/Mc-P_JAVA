@@ -189,7 +189,7 @@ public class MainActivity extends Activity {
         root.addView(warning); root.addView(gap(14));
 
         TextView logTitle=text("DEBUG TERMINAL",12,Color.LTGRAY); root.addView(logTitle);
-        log=text("Plt-JAVA initialized.\n"); log.setTextColor(Color.rgb(120,220,160)); log.setTextSize(11);
+        log=text("Plt-JAVA initialized.\n",11,Color.WHITE); log.setTextColor(Color.rgb(120,220,160)); log.setTextSize(11);
         log.setTypeface(Typeface.MONOSPACE); log.setBackgroundColor(Color.rgb(5,8,13)); log.setPadding(dp(10),dp(10),dp(10),dp(10)); root.addView(log);
         Button refresh=button("REFRESH VERSION LIST"); refresh.setOnClickListener(v -> fetchVersions()); root.addView(refresh);
     }
