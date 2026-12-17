@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     private Spinner presetSpinner, prioritySpinner;
     private TextView deviceInfo, performanceSummary, memoryLabel;
     private SeekBar memoryBar, renderDistanceBar, particleBar;
+    private CheckBox fastBox, cloudBox, smoothBox, animationBox;
     private int totalRamMb = 2048, cpuCores = 2, maxMemoryMb = 2048;
     private int renderDistance = 8, particleLevel = 1;
     private String performancePreset = "Balanced", performancePriority = "Balanced";
@@ -129,7 +130,7 @@ public class MainActivity extends Activity {
         prioritySpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             public void onNothingSelected(android.widget.AdapterView<?> p) {}
             public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id) {
-                performancePriority=priorities[pos]; savePerformanceSettings();
+                performancePriority=priorities[pos]; applyPriority(); savePerformanceSettings();
             }
         });
         Button autoBest=button("AUTO SET BEST FOR THIS DEVICE");
@@ -164,10 +165,10 @@ public class MainActivity extends Activity {
             public void onStopTrackingTouch(SeekBar bar) { savePerformanceSettings(); }
         });
         root.addView(particleBar);
-        CheckBox fastBox=check("Fast graphics",fastGraphics); fastBox.setOnCheckedChangeListener((v,c)->{fastGraphics=c;savePerformanceSettings();}); root.addView(fastBox);
-        CheckBox cloudBox=check("Clouds",clouds); cloudBox.setOnCheckedChangeListener((v,c)->{clouds=c;savePerformanceSettings();}); root.addView(cloudBox);
-        CheckBox smoothBox=check("Smooth lighting",smoothLighting); smoothBox.setOnCheckedChangeListener((v,c)->{smoothLighting=c;savePerformanceSettings();}); root.addView(smoothBox);
-        CheckBox animationBox=check("Reduce launcher animations / background work",reducedAnimations);
+        fastBox=check("Fast graphics",fastGraphics); fastBox.setOnCheckedChangeListener((v,c)->{fastGraphics=c;savePerformanceSettings();}); root.addView(fastBox);
+        cloudBox=check("Clouds",clouds); cloudBox.setOnCheckedChangeListener((v,c)->{clouds=c;savePerformanceSettings();}); root.addView(cloudBox);
+        smoothBox=check("Smooth lighting",smoothLighting); smoothBox.setOnCheckedChangeListener((v,c)->{smoothLighting=c;savePerformanceSettings();}); root.addView(smoothBox);
+        animationBox=check("Reduce launcher animations / background work",reducedAnimations);
         animationBox.setOnCheckedChangeListener((v,c)->{reducedAnimations=c;savePerformanceSettings();}); root.addView(animationBox);
         Button resetPerf=button("RESET PERFORMANCE SETTINGS");
         resetPerf.setOnClickListener(v -> { performancePreset="Balanced"; applyPreset("Balanced",false); savePerformanceSettings(); });
@@ -214,6 +215,12 @@ public class MainActivity extends Activity {
         if(memoryBar!=null) memoryBar.setProgress(Math.max(0,Math.min(14,(memoryMb-512)/256)));
         if(renderDistanceBar!=null) renderDistanceBar.setProgress(Math.max(0,Math.min(14,renderDistance-2)));
         if(particleBar!=null) particleBar.setProgress(particleLevel);
+        if(fastBox!=null) fastBox.setChecked(fastGraphics);
+        if(cloudBox!=null) cloudBox.setChecked(clouds);
+        if(smoothBox!=null) smoothBox.setChecked(smoothLighting);
+        if(animationBox!=null) animationBox.setChecked(reducedAnimations);
+        if(presetSpinner!=null) presetSpinner.setSelection(Math.max(0,Arrays.asList("Low-End Device","Balanced","High FPS","Visual Quality").indexOf(performancePreset)));
+        if(prioritySpinner!=null) prioritySpinner.setSelection(Math.max(0,Arrays.asList("FPS Priority","Balanced","Visual Quality").indexOf(performancePriority)));
         if(deviceInfo!=null) deviceInfo.setText(deviceDescription());
         if(performanceSummary!=null) performanceSummary.setText("Saved preset: "+performancePreset+" • "+performancePriority);
     }
@@ -270,8 +277,24 @@ public class MainActivity extends Activity {
         if(memoryBar!=null) memoryBar.setProgress(Math.max(0,Math.min(14,(memoryMb-512)/256)));
         if(renderDistanceBar!=null) renderDistanceBar.setProgress(Math.max(0,Math.min(14,renderDistance-2)));
         if(particleBar!=null) particleBar.setProgress(particleLevel);
+        if(fastBox!=null) fastBox.setChecked(fastGraphics);
+        if(cloudBox!=null) cloudBox.setChecked(clouds);
+        if(smoothBox!=null) smoothBox.setChecked(smoothLighting);
+        if(animationBox!=null) animationBox.setChecked(reducedAnimations);
         if(performanceSummary!=null) performanceSummary.setText(preset+" preset • "+renderDistance+" chunk render distance target");
         if(save) savePerformanceSettings();
+    }
+    private void applyPriority() {
+        if("FPS Priority".equals(performancePriority)) {
+            renderDistance=Math.min(renderDistance,6); particleLevel=0; fastGraphics=true; clouds=false; smoothLighting=false;
+        } else if("Visual Quality".equals(performancePriority)) {
+            renderDistance=Math.max(renderDistance,10); particleLevel=2; fastGraphics=false; clouds=true; smoothLighting=true;
+        }
+        if(renderDistanceBar!=null) renderDistanceBar.setProgress(Math.max(0,Math.min(14,renderDistance-2)));
+        if(particleBar!=null) particleBar.setProgress(particleLevel);
+        if(fastBox!=null) fastBox.setChecked(fastGraphics);
+        if(cloudBox!=null) cloudBox.setChecked(clouds);
+        if(smoothBox!=null) smoothBox.setChecked(smoothLighting);
     }
     private void savePerformanceSettings() {
         if(getPreferences(0)==null) return;
