@@ -3138,12 +3138,22 @@ jobs:
           old_axes = """            case MotionEvent.AXIS_Z: gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_RIGHT_X; break;
             case MotionEvent.AXIS_RZ: gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_RIGHT_Y; break;"""
           new_axes = """            case MotionEvent.AXIS_Z:
-                      case MotionEvent.AXIS_RX:
                           gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_RIGHT_X;
                           break;
                       case MotionEvent.AXIS_RZ:
-                      case MotionEvent.AXIS_RY:
                           gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_RIGHT_Y;
+                          break;
+                      case MotionEvent.AXIS_RX:
+                          if (net.kdt.pojavlaunch.prefs.LauncherPreferences.DEFAULT_PREF
+                                  .getBoolean("alternate_right_stick_axes", false)) {
+                              gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_RIGHT_X;
+                          }
+                          break;
+                      case MotionEvent.AXIS_RY:
+                          if (net.kdt.pojavlaunch.prefs.LauncherPreferences.DEFAULT_PREF
+                                  .getBoolean("alternate_right_stick_axes", false)) {
+                              gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_RIGHT_Y;
+                          }
                           break;"""
           if old_axes in direct:
               direct = direct.replace(old_axes, new_axes, 1)
@@ -3251,6 +3261,17 @@ jobs:
                       app2:min="25"
                       android:max="200"
                       app2:seekBarIncrement="5" />"""
+              prefs = prefs[:end] + extra + prefs[end:]
+          if 'android:key="alternate_right_stick_axes"' not in prefs:
+              pos = prefs.find('android:key="menu_cursor_sensitivity"')
+              end = prefs.find("/>", pos) + 2
+              extra = """
+
+                  <androidx.preference.SwitchPreferenceCompat
+                      android:key="alternate_right_stick_axes"
+                      android:defaultValue="false"
+                      android:title="Alternate right-stick axes (RX/RY)"
+                      android:summary="Enable for controllers that report the right stick on RX/RY instead of Z/RZ." />"""
               prefs = prefs[:end] + extra + prefs[end:]
           prefs_file.write_text(prefs)
           PY
