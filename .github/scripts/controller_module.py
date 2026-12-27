@@ -186,8 +186,8 @@ if "mCalibrationActive" not in mapper:
 # Reuse existing hotplug detection patch; keep calibration profiles keyed to VID/PID.
 if "ControllerTuning.selectDevice(device)" not in mapper:
     mapper, selected_count = re.subn(
-        r"(?m)^(\\s*)mActiveControllerId = device\\.getId\\(\\);$",
-        r"\\1mActiveControllerId = device.getId();\\n\\1ControllerTuning.selectDevice(device);",
+        r"(?m)^(\s*)mActiveControllerId = device\.getId\(\);$",
+        r"\1mActiveControllerId = device.getId();\n\1ControllerTuning.selectDevice(device);",
         mapper,
         count=1
     )
