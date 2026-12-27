@@ -3229,6 +3229,7 @@ jobs:
           prefs_file.write_text(prefs)
           PY
       # Port controller features into Android InputDevice and GLFW paths.
+      # Keep the shared tuning class imported by the direct gamepad adapter.
       - name: Integrate full PLT controller module
         run: python3 .github/scripts/controller_module.py
       - name: Set up JDK 8 and 21
