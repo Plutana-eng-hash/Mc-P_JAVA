@@ -3228,6 +3228,7 @@ jobs:
               prefs = prefs[:end] + extra + prefs[end:]
           prefs_file.write_text(prefs)
           PY
+      # Port controller features into Android InputDevice and GLFW paths.
       - name: Integrate full PLT controller module
         run: python3 .github/scripts/controller_module.py
       - name: Set up JDK 8 and 21
