@@ -3193,28 +3193,39 @@ jobs:
               gamepad = gamepad.replace(old_angle, new_angle, 1)
           elif new_angle not in gamepad:
               raise SystemExit("Could not update right-stick look direction")
+          # Keep angle calculation consistent on changed and steady frames.
+          gamepad = gamepad.replace(old_angle, new_angle)
+          old_menu_sensitivity = "        mMouseSensitivity = 19 * PREF_SCALE_FACTOR / mSensitivityFactor;"
+          new_menu_sensitivity = """        int menuSensitivity = net.kdt.pojavlaunch.prefs.LauncherPreferences.DEFAULT_PREF
+                  .getInt("menu_cursor_sensitivity", 100);
+          mMouseSensitivity = 19 * PREF_SCALE_FACTOR / mSensitivityFactor
+                  * Math.max(25, Math.min(200, menuSensitivity)) / 100.0;"""
+          if old_menu_sensitivity in gamepad:
+              gamepad = gamepad.replace(old_menu_sensitivity, new_menu_sensitivity, 1)
+          elif 'getInt("menu_cursor_sensitivity", 100)' not in gamepad:
+              raise SystemExit("Could not find menu cursor sensitivity insertion point")
           gamepad_file.write_text(gamepad)
 
           # Add two real, persistent right-stick options beside the existing radial
           # dead-zone slider. The existing global dead-zone remains compatible.
           prefs_file = root.parents[3] / "res/xml/pref_control.xml"
           prefs = prefs_file.read_text()
-          marker = 'android:key="stick_deadzone"'
+          marker = 'android:key="gamepad_deadzone_scale"'
           if marker not in prefs:
-              raise SystemExit("Existing stick dead-zone preference was not found")
+              raise SystemExit("Existing gamepad dead-zone preference was not found")
+          pos = prefs.find(marker)
+          end = prefs.find("/>", pos)
+          if end < 0:
+              raise SystemExit("Could not locate end of gamepad dead-zone preference")
+          end += 2
           if 'android:key="right_stick_sensitivity"' not in prefs:
-              pos = prefs.find(marker)
-              end = prefs.find("/>", pos)
-              if end < 0:
-                  raise SystemExit("Could not locate end of stick dead-zone preference")
-              end += 2
               extra = """
 
                   <net.kdt.pojavlaunch.prefs.CustomSeekBarPreference
                       android:key="right_stick_sensitivity"
                       android:defaultValue="100"
                       android:title="Right-stick look sensitivity"
-                      android:summary="Adjust camera speed without changing the menu cursor."
+                      android:summary="Adjust in-game camera speed independently."
                       app2:showSeekBarValue="true"
                       app2:min="25"
                       android:max="200"
@@ -3225,6 +3236,21 @@ jobs:
                       android:defaultValue="false"
                       android:title="Invert right-stick look"
                       android:summary="Reverse vertical camera movement while playing." />"""
+              prefs = prefs[:end] + extra + prefs[end:]
+          if 'android:key="menu_cursor_sensitivity"' not in prefs:
+              pos = prefs.find('android:key="right_stick_sensitivity"')
+              end = prefs.find("/>", pos) + 2
+              extra = """
+
+                  <net.kdt.pojavlaunch.prefs.CustomSeekBarPreference
+                      android:key="menu_cursor_sensitivity"
+                      android:defaultValue="100"
+                      android:title="Menu cursor sensitivity"
+                      android:summary="Adjust pointer speed in menus independently."
+                      app2:showSeekBarValue="true"
+                      app2:min="25"
+                      android:max="200"
+                      app2:seekBarIncrement="5" />"""
               prefs = prefs[:end] + extra + prefs[end:]
           prefs_file.write_text(prefs)
           PY
