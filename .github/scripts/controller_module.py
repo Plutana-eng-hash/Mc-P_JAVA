@@ -141,6 +141,12 @@ gamepad_file.write_text(gamepad)
 # Apply the same calibrated radial curve to the GLFW/SDL direct-input path.
 direct_file = root / "customcontrols/gamepad/direct/DirectGamepad.java"
 direct = direct_file.read_text()
+if "import net.kdt.pojavlaunch.customcontrols.gamepad.ControllerTuning;" not in direct:
+    direct = direct.replace(
+        "import android.view.MotionEvent;",
+        "import android.view.MotionEvent;\\nimport net.kdt.pojavlaunch.customcontrols.gamepad.ControllerTuning;",
+        1
+    )
 if "ControllerTuning.filterAxis(keycode, value)" not in direct:
     old = """        if(gAxis != -1) {
             sGamepadAxisBuffer.put(gAxis, value);
