@@ -3124,6 +3124,110 @@ jobs:
         run: python3 .github/scripts/overlay_runtime.py
       - name: Patch launcher to import client version folders
         run: python3 .github/scripts/import_client_versions.py
+      - name: Improve controller compatibility and add look options
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("runtime-source/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch")
+          direct_file = root / "customcontrols/gamepad/direct/DirectGamepad.java"
+          direct = direct_file.read_text()
+
+          # Some Android pads expose the right stick as RX/RY rather than Z/RZ.
+          old_axes = """            case MotionEvent.AXIS_Z: gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_RIGHT_X; break;
+                      case MotionEvent.AXIS_RZ: gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_RIGHT_Y; break;"""
+          new_axes = """            case MotionEvent.AXIS_Z:
+                      case MotionEvent.AXIS_RX:
+                          gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_RIGHT_X;
+                          break;
+                      case MotionEvent.AXIS_RZ:
+                      case MotionEvent.AXIS_RY:
+                          gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_RIGHT_Y;
+                          break;"""
+          if old_axes in direct:
+              direct = direct.replace(old_axes, new_axes, 1)
+          elif "case MotionEvent.AXIS_RX:" not in direct or "case MotionEvent.AXIS_RY:" not in direct:
+              raise SystemExit("Could not add RX/RY right-stick support to DirectGamepad")
+          direct_file.write_text(direct)
+
+          # Clamp merged trigger-axis values to the GLFW 0..1 range.
+          direct = direct_file.read_text()
+          direct = direct.replace(
+              "Math.max(mLeftTriggerButtonDown ? 1f : 0f, mLeftTriggerAxisValue)",
+              "Math.max(mLeftTriggerButtonDown ? 1f : 0f, Math.max(0f, Math.min(1f, mLeftTriggerAxisValue)))"
+          )
+          direct = direct.replace(
+              "Math.max(mRightTriggerButtonDown ? 1f : 0f, mRightTriggerAxisValue)",
+              "Math.max(mRightTriggerButtonDown ? 1f : 0f, Math.max(0f, Math.min(1f, mRightTriggerAxisValue)))"
+          )
+          direct_file.write_text(direct)
+
+          # Separate right-stick camera sensitivity and invert-Y from the left-stick
+          # menu pointer. This keeps the menu cursor natural while allowing FPS-style look.
+          gamepad_file = root / "customcontrols/gamepad/Gamepad.java"
+          gamepad = gamepad_file.read_text()
+          old_sensitivity = """        float horizontalValue = currentJoystick.getHorizontalAxis();
+                  float verticalValue = currentJoystick.getVerticalAxis();"""
+          new_sensitivity = """        float horizontalValue = currentJoystick.getHorizontalAxis();
+                  float verticalValue = currentJoystick.getVerticalAxis();
+                  if (isGrabbing) {
+                      if (net.kdt.pojavlaunch.prefs.LauncherPreferences.DEFAULT_PREF
+                              .getBoolean("invert_look_y", false)) {
+                          verticalValue = -verticalValue;
+                      }
+                      int sensitivity = net.kdt.pojavlaunch.prefs.LauncherPreferences.DEFAULT_PREF
+                              .getInt("right_stick_sensitivity", 100);
+                      mMouseSensitivity = 19.0 * Math.max(25, Math.min(200, sensitivity)) / 100.0;
+                  } else {
+                      mMouseSensitivity = 19.0;
+                  }"""
+          if old_sensitivity in gamepad:
+              gamepad = gamepad.replace(old_sensitivity, new_sensitivity, 1)
+          elif 'getBoolean("invert_look_y", false)' not in gamepad:
+              raise SystemExit("Could not find Gamepad.updateMouseJoystick sensitivity insertion point")
+
+          old_angle = "            mMouseAngle = currentJoystick.getAngleRadian();"
+          new_angle = "            mMouseAngle = -Math.atan2(verticalValue, horizontalValue);"
+          if old_angle in gamepad:
+              gamepad = gamepad.replace(old_angle, new_angle, 1)
+          elif new_angle not in gamepad:
+              raise SystemExit("Could not update right-stick look direction")
+          gamepad_file.write_text(gamepad)
+
+          # Add two real, persistent right-stick options beside the existing radial
+          # dead-zone slider. The existing global dead-zone remains compatible.
+          prefs_file = root.parents[3] / "res/xml/pref_control.xml"
+          prefs = prefs_file.read_text()
+          marker = 'android:key="stick_deadzone"'
+          if marker not in prefs:
+              raise SystemExit("Existing stick dead-zone preference was not found")
+          if 'android:key="right_stick_sensitivity"' not in prefs:
+              pos = prefs.find(marker)
+              end = prefs.find("/>", pos)
+              if end < 0:
+                  raise SystemExit("Could not locate end of stick dead-zone preference")
+              end += 2
+              extra = """
+
+                  <net.kdt.pojavlaunch.prefs.CustomSeekBarPreference
+                      android:key="right_stick_sensitivity"
+                      android:defaultValue="100"
+                      android:title="Right-stick look sensitivity"
+                      android:summary="Adjust camera speed without changing the menu cursor."
+                      app2:showSeekBarValue="true"
+                      app2:min="25"
+                      android:max="200"
+                      app2:seekBarIncrement="5" />
+
+                  <androidx.preference.SwitchPreferenceCompat
+                      android:key="invert_look_y"
+                      android:defaultValue="false"
+                      android:title="Invert right-stick look"
+                      android:summary="Reverse vertical camera movement while playing." />"""
+              prefs = prefs[:end] + extra + prefs[end:]
+          prefs_file.write_text(prefs)
+          PY
       - name: Set up JDK 8 and 21
         uses: actions/setup-java@v4
         with:
