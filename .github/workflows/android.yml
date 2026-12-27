@@ -3331,3 +3331,4 @@ jobs:
           path: dist/Plt-JAVA.apk
           if-no-files-found: error
           retention-days: 30
+# Rebuild trigger: validate the current controller compatibility patch in CI.
