@@ -157,32 +157,31 @@ direct_file.write_text(direct)
 # Add a complete controller calibration + 3D visualizer panel to the existing remapper.
 mapper_file = root / "fragments/GamepadMapperFragment.java"
 mapper = mapper_file.read_text()
-required_imports = [
-    ("import android.app.Activity;", "import android.app.Activity;\nimport android.app.AlertDialog;\nimport android.content.Intent;\nimport android.net.Uri;\nimport android.content.SharedPreferences;"),
-    ("import android.widget.Spinner;", "import android.widget.Spinner;\nimport android.widget.Button;\nimport android.widget.LinearLayout;\nimport android.webkit.WebView;\nimport android.webkit.WebViewClient;"),
-    ("import androidx.fragment.app.Fragment;", "import androidx.fragment.app.Fragment;\nimport androidx.constraintlayout.widget.ConstraintLayout;\nimport androidx.preference.PreferenceManager;"),
-    ("import net.kdt.pojavlaunch.customcontrols.gamepad.Gamepad;", "import net.kdt.pojavlaunch.customcontrols.gamepad.Gamepad;\nimport net.kdt.pojavlaunch.customcontrols.gamepad.ControllerTuning;")
-]
-for old, new in required_imports:
-    if new.splitlines()[-1] not in mapper:
-        if old not in mapper: raise SystemExit("Missing import anchor in GamepadMapperFragment: " + old)
-        mapper = mapper.replace(old, new, 1)
+for imp in (
+    "import android.app.AlertDialog;",
+    "import android.content.Intent;",
+    "import android.net.Uri;",
+    "import android.widget.Button;",
+    "import android.widget.LinearLayout;",
+    "import android.webkit.WebView;",
+    "import android.webkit.WebViewClient;",
+    "import androidx.constraintlayout.widget.ConstraintLayout;",
+    "import net.kdt.pojavlaunch.customcontrols.gamepad.ControllerTuning;"
+):
+    if imp not in mapper:
+        mapper = mapper.replace("import android.app.Activity;", "import android.app.Activity;\\n" + imp, 1)
 
 if "mCalibrationActive" not in mapper:
     marker = "    private Gamepad mGamepad;"
-    fields = """    private Gamepad mGamepad;
-    private boolean mCalibrationActive;
+    fields = """    private boolean mCalibrationActive;
     private int mCalibrationSamples;
     private float mLeftMinX, mLeftMaxX, mLeftMinY, mLeftMaxY;
     private float mRightMinX, mRightMaxX, mRightMinY, mRightMaxY;
     private final Handler mCalibrationHandler = new Handler(Looper.getMainLooper());
-    private TextView mControllerStatus;
-    private InputManager mInputDeviceManager;
-    private int mActiveControllerId = -1;
     private Runnable mFinishCalibration;
 """
     if mapper.count(marker) != 1: raise SystemExit("Missing mapper fields anchor")
-    mapper = mapper.replace(marker, fields, 1)
+    mapper = mapper.replace(marker, marker + "\\n" + fields, 1)
 
 # Reuse existing hotplug detection patch where present; add per-device profile selection.
 if "ControllerTuning.selectDevice(device)" not in mapper:
