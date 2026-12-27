@@ -144,7 +144,7 @@ direct = direct_file.read_text()
 if "import net.kdt.pojavlaunch.customcontrols.gamepad.ControllerTuning;" not in direct:
     direct = direct.replace(
         "import android.view.MotionEvent;",
-        "import android.view.MotionEvent;\\nimport net.kdt.pojavlaunch.customcontrols.gamepad.ControllerTuning;",
+        "import android.view.MotionEvent;\nimport net.kdt.pojavlaunch.customcontrols.gamepad.ControllerTuning;",
         1
     )
 if "ControllerTuning.filterAxis(keycode, value)" not in direct:
