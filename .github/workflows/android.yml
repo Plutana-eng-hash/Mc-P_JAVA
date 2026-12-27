@@ -3136,7 +3136,7 @@ jobs:
 
           # Some Android pads expose the right stick as RX/RY rather than Z/RZ.
           old_axes = """            case MotionEvent.AXIS_Z: gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_RIGHT_X; break;
-                      case MotionEvent.AXIS_RZ: gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_RIGHT_Y; break;"""
+            case MotionEvent.AXIS_RZ: gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_RIGHT_Y; break;"""
           new_axes = """            case MotionEvent.AXIS_Z:
                       case MotionEvent.AXIS_RX:
                           gAxis = GamepadKeycodes.GLFW_GAMEPAD_AXIS_RIGHT_X;
@@ -3168,7 +3168,7 @@ jobs:
           gamepad_file = root / "customcontrols/gamepad/Gamepad.java"
           gamepad = gamepad_file.read_text()
           old_sensitivity = """        float horizontalValue = currentJoystick.getHorizontalAxis();
-                  float verticalValue = currentJoystick.getVerticalAxis();"""
+        float verticalValue = currentJoystick.getVerticalAxis();"""
           new_sensitivity = """        float horizontalValue = currentJoystick.getHorizontalAxis();
                   float verticalValue = currentJoystick.getVerticalAxis();
                   if (isGrabbing) {
