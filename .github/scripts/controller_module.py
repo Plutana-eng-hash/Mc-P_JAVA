@@ -58,7 +58,7 @@ public final class ControllerTuning {
         float cy = p.getFloat(key(stick, "center_y"), 0f);
         float x = clamp(rawX - cx, -1f, 1f);
         float y = clamp(rawY - cy, -1f, 1f);
-        int configured = p.getInt(left ? "plt_controller_left_deadzone" : "plt_controller_right_deadzone", 18);
+        int configured = p.getInt(left ? "plt_controller_left_deadzone" : "plt_controller_right_deadzone", p.getInt("stick_deadzone", 15));
         float deadzone = clamp(configured / 100f, 0.05f, 0.60f);
         float magnitude = (float)Math.sqrt(x * x + y * y);
         if (magnitude <= deadzone || magnitude < 0.0001f) return new float[]{0f, 0f};
@@ -91,30 +91,29 @@ public final class ControllerTuning {
 joystick_file = root / "customcontrols/gamepad/GamepadJoystick.java"
 joystick = joystick_file.read_text()
 if "ControllerTuning.filterPair" not in joystick:
-    joystick = joystick.replace(
-        "    public double getMagnitude(){\n        float x = Math.abs(mHorizontalAxisValue);\n        float y = Math.abs(mVerticalAxisValue);\n\n        return MathUtils.dist(0,0, x, y);\n    }",
-        """    private float[] getFilteredPair() {
+    old_filter = """    private float getPltDeadzoneScaledAxis(boolean horizontal) {
+        float x = mHorizontalAxisValue;
+        float y = mVerticalAxisValue;
+        float magnitude = (float) Math.sqrt(x * x + y * y);
+        int percent = LauncherPreferences.DEFAULT_PREF.getInt("stick_deadzone", 15);
+        float deadzone = Math.max(0f, Math.min(0.95f, percent / 100f));
+        if (magnitude <= deadzone || magnitude == 0f) return 0f;
+        float scaledMagnitude = Math.max(0f, Math.min(1f,
+                (Math.min(1f, magnitude) - deadzone) / (1f - deadzone)));
+        return (horizontal ? x : y) / magnitude * scaledMagnitude;
+    }"""
+    new_filter = """    private float[] getPltFilteredPair() {
         return ControllerTuning.filterPair(mHorizontalAxisValue, mVerticalAxisValue,
                 mHorizontalAxis == MotionEvent.AXIS_X);
     }
 
-    public double getMagnitude(){
-        float[] pair = getFilteredPair();
-        return Math.sqrt(pair[0] * pair[0] + pair[1] * pair[1]);
+    private float getPltDeadzoneScaledAxis(boolean horizontal) {
+        float[] pair = getPltFilteredPair();
+        return pair[horizontal ? 0 : 1];
     }"""
-    )
-    joystick = joystick.replace(
-        "    public float getVerticalAxis(){\n        return mVerticalAxisValue;\n    }\n\n    public float getHorizontalAxis(){\n        return mHorizontalAxisValue;\n    }",
-        """    public float getVerticalAxis(){
-        return getFilteredPair()[1];
-    }
-
-    public float getHorizontalAxis(){
-        return getFilteredPair()[0];
-    }"""
-    )
-    if "ControllerTuning.filterPair" not in joystick:
-        raise SystemExit("Could not attach radial calibration to GamepadJoystick")
+    if old_filter not in joystick:
+        raise SystemExit("Could not find existing Plt radial dead-zone method in GamepadJoystick")
+    joystick = joystick.replace(old_filter, new_filter, 1)
     joystick_file.write_text(joystick)
 
 # Select the active physical device for per-controller calibration profiles.
