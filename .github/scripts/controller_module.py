@@ -183,13 +183,16 @@ if "mCalibrationActive" not in mapper:
     if mapper.count(marker) != 1: raise SystemExit("Missing mapper fields anchor")
     mapper = mapper.replace(marker, marker + "\n" + fields, 1)
 
-# Reuse existing hotplug detection patch where present; add per-device profile selection.
+# Reuse existing hotplug detection patch; keep calibration profiles keyed to VID/PID.
 if "ControllerTuning.selectDevice(device)" not in mapper:
-    mapper = mapper.replace(
-        "                  mActiveControllerId = device.getId();",
-        "                  mActiveControllerId = device.getId();\n                  ControllerTuning.selectDevice(device);",
-        1
+    mapper, selected_count = re.subn(
+        r"(?m)^(\\s*)mActiveControllerId = device\\.getId\\(\\);$",
+        r"\\1mActiveControllerId = device.getId();\\n\\1ControllerTuning.selectDevice(device);",
+        mapper,
+        count=1
     )
+    if selected_count != 1:
+        raise SystemExit("Could not bind the active controller to its VID/PID calibration profile")
 
 # Add compact actions and move the recycler below them.
 if "plt_controller_tools" not in mapper:
@@ -333,14 +336,11 @@ if "private void addControllerTools(" not in mapper:
 # Capture raw stick samples before the remapper consumes the event.
 motion_anchor = "        if(!Gamepad.isGamepadEvent(motionEvent) || mainView == null) return false;"
 if motion_anchor in mapper:
-    mapper = mapper.replace(motion_anchor, motion_anchor + "\n        showActiveController(motionEvent.getDevice());\n        captureCalibration(motionEvent);", 1)
+    mapper = mapper.replace(motion_anchor, motion_anchor + "\n        captureCalibration(motionEvent);", 1)
 elif "captureCalibration(motionEvent)" not in mapper:
     raise SystemExit("Could not hook calibration samples into controller motion events")
 
-# Keep selected device profile current on button events as well.
-key_anchor = "        if(!Gamepad.isGamepadEvent(keyEvent) || mainView == null) return false;"
-if key_anchor in mapper:
-    mapper = mapper.replace(key_anchor, key_anchor + "\n        showActiveController(keyEvent.getDevice());", 1)
+# The upstream detection patch already updates status on both event paths.
 
 # Release controller emulation and calibration callbacks when leaving the mapper.
 pause_old = """    public void onPause() {
