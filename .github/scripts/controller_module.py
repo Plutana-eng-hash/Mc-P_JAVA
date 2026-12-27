@@ -169,7 +169,7 @@ for imp in (
     "import net.kdt.pojavlaunch.customcontrols.gamepad.ControllerTuning;"
 ):
     if imp not in mapper:
-        mapper = mapper.replace("import android.app.Activity;", "import android.app.Activity;\\n" + imp, 1)
+        mapper = mapper.replace("import android.app.Activity;", "import android.app.Activity;\n" + imp, 1)
 
 if "mCalibrationActive" not in mapper:
     marker = "    private Gamepad mGamepad;"
@@ -181,7 +181,7 @@ if "mCalibrationActive" not in mapper:
     private Runnable mFinishCalibration;
 """
     if mapper.count(marker) != 1: raise SystemExit("Missing mapper fields anchor")
-    mapper = mapper.replace(marker, marker + "\\n" + fields, 1)
+    mapper = mapper.replace(marker, marker + "\n" + fields, 1)
 
 # Reuse existing hotplug detection patch where present; add per-device profile selection.
 if "ControllerTuning.selectDevice(device)" not in mapper:
